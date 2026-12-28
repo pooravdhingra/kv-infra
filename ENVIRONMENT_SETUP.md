@@ -1,6 +1,6 @@
 # Environment, secrets, and Google Sheets setup
 
-This guide configures Phases 2–11 locally without committing credentials or business data.
+This guide configures the full `0.11.0` application locally without committing credentials or business data. For a shorter first-run checklist, start with `HELP.md`.
 
 For hosted production setup, use [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md). Do not reuse local session secrets or upload local Google and Baileys credential files to the hosted service.
 
@@ -197,19 +197,27 @@ Use only fictional data for testing.
 
 ## 6. API smoke tests
 
-With the app running:
+With the app running, health is public but integration and business routes require a signed application cookie. First create a local Operator session, replacing the placeholder with the password from your ignored `.env`:
 
 ```bash
 curl --fail --silent http://localhost:4000/api/health
-curl --fail --silent http://localhost:4000/api/google/status
-curl --fail --silent -X POST http://localhost:4000/api/google/test
-curl --fail --silent http://localhost:4000/api/skus
+curl --fail --silent \
+  -c .secrets/local-cookie.txt \
+  -H 'Content-Type: application/json' \
+  -d '{"role":"OPERATOR","password":"YOUR_LOCAL_OPERATOR_PASSWORD"}' \
+  http://localhost:4000/api/auth/login
+curl --fail --silent -b .secrets/local-cookie.txt http://localhost:4000/api/google/status
+curl --fail --silent -b .secrets/local-cookie.txt -X POST http://localhost:4000/api/google/test
+curl --fail --silent -b .secrets/local-cookie.txt http://localhost:4000/api/skus
 ```
+
+Delete `.secrets/local-cookie.txt` when the smoke test is complete. It is inside a Git-ignored directory but still represents an active local session until expiry or logout.
 
 Create a fake SKU:
 
 ```bash
 curl --fail --silent \
+  -b .secrets/local-cookie.txt \
   -H 'Content-Type: application/json' \
   -d '{"oem":"Bajaj","itemDescription":"Test carton","quantityPerCarton":100,"unit":"pcs","weightPerCarton":10,"length":20,"breadth":16,"height":12}' \
   http://localhost:4000/api/skus

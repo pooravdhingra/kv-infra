@@ -1,5 +1,7 @@
 # Railway staging environment
 
+This runbook matches application version `0.11.0` and its current workbook contract. Re-check `SHEETS_CONTRACT.md` whenever a later release changes a tab or header.
+
 This setup keeps one persistent `staging` environment beside `production` in the existing Railway project. Both environments use the same single-service Docker deployment, but they use different Git branches, domains, variables, Google Sheets files, OAuth token storage, Baileys credentials, login secrets, and public-link signing secrets.
 
 Railway scopes service configuration to an environment. A persistent staging environment can therefore deploy the `staging` branch without changing production. See Railway's current [environment documentation](https://docs.railway.com/environments) and [GitHub autodeploy documentation](https://docs.railway.com/deployments/github-autodeploys).

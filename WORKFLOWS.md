@@ -1,5 +1,7 @@
 # Workflows
 
+These are the implemented `0.11.0` workflows. The shorter page-by-page operator guide is `HELP.md`.
+
 ## Operator dashboard
 
 Load one prioritized queue from current orders, supplier requests, packing sessions, SKU metadata, and recent receipts. Show failed WhatsApp sends and due follow-ups first, followed by in-packing work, incomplete SKU packing values, ready-to-ship orders, unrequested supplier shortfalls, packing needs, and stock ready to reserve. Each incomplete-SKU action links directly to that SKU's editor. Keep current pending orders and recent operational activity directly browsable. This is an action summary, not an analytics or forecasting layer.
@@ -19,6 +21,8 @@ Allow an operator to create a missing SKU without leaving the order form. This q
 When finishing packing after the operator records Quantity/CTN and dimensional information, synchronize those SKU values into every matching pending order row. Derive cartons as `T-QTY / Quantity/CTN`, replace the direct T-QTY with its normal formula, and refresh gross weight and CBM formulas. Completed orders remain unchanged.
 
 Generate `ORD-YYYY-NNNN` and stable line IDs, create a collision-safe `Customer - DD Mon YYYY` order tab, copy SKU fields, and write visible formulas for quantity, gross weight, and CBM. Compare each line's required quantity with packed available and unpacked quantities. A refresh rewrites stock status, shortfall, and last-updated cells but never assigns stock.
+
+An authenticated operator may edit a pending order's customer/date/notes, quantities, and actual gross-weight/CBM totals. Existing line identities remain stable, new lines append, and removed lines become `CANCELLED`. Removing a line releases active allocations through compensating events, unlinks supplier requests with follow-ups disabled, and appends unlinked packing snapshots. The original order-tab title remains its audit identity.
 
 List every created order as pending until an operator ships it. Show **Ship order** only when every line is fully packed and reserved. On confirmation, consume the exact packed cartons and matching assignments from Inventory, write `SHIPPED` and one completion timestamp to every line, remove the order from Pending Orders, and retain it in the browsable Completed Orders tab. Compensate Inventory if the order-tab completion write fails. Do not allow stock refreshes or allocation changes after completion.
 
@@ -75,3 +79,9 @@ kab tak bhijvaoge?
 ```
 
 The initial message is editable before send. Follow-ups use the fixed approved wording. Failed attempts are append-logged and remain available for retry. An explicitly linked receipt may optionally send a delivery confirmation; its send result never controls whether physically received stock is recorded.
+
+## Client order and mobile SKU links
+
+An operator creates a customer-bound capability link from Orders. The customer can submit it once; afterward the same URL shows a restricted read-only summary that reflects later operator corrections. Disabling the link or shipping the order makes it unavailable. The signed token is never stored in Sheets.
+
+Settings exposes one permanent token-protected mobile SKU form when `PUBLIC_SKU_FORM_TOKEN` is configured. It creates through the same SKU validation/service as the authenticated form. Both URL types are bearer secrets and must not be logged or published.

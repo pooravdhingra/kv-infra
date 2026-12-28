@@ -1,6 +1,6 @@
 # Google Sheets contract
 
-Column names and order below are exact. Integration code must fail visibly when headers do not match; it must not silently write into a guessed column.
+This is the active `0.11.0` workbook contract. Column names and order below are exact. Integration code must fail visibly when headers do not match; it must not silently write into a guessed column.
 
 ## PACKING MASTER LIST
 
@@ -38,9 +38,9 @@ The first row is frozen and all system columns are hidden. Normally, `T-QTY`, `G
 
 `SKU`, `ITEM DESCRIPTION`, `QTY / CARTON`, `UNIT`, `UNPACKED QTY`, `IN PACKING QTY`, `PACKED CTNS`, `PACKED TOTAL QTY`, `TOTAL ASSIGNED`, `AVAILABLE QTY`, `DEFECTIVE / SHORT QTY`, `LAST RECEIVED DATE`, `LAST PACKED DATE`, `WAREHOUSE LOCATION`, `NOTES`, `LAST UPDATED`
 
-Exactly one row per SKU. Unpacked stock never contributes to available quantity.
+Exactly one active row per SKU. Unpacked and in-packing stock never contribute to available quantity.
 
-`PACKED TOTAL QTY = PACKED CTNS × QTY / CARTON`. `AVAILABLE QTY = PACKED TOTAL QTY − TOTAL ASSIGNED`. Both are written as visible formulas, while the API independently recalculates and validates them before returning data. A provisional SKU may have `QTY / CARTON = 0` until its first packing measurements are entered; it cannot be added to an order until carton quantity is positive. Manual corrections use deltas, cannot make any stock bucket negative, and append the operator-entered reason to `NOTES` rather than deleting history.
+`PACKED TOTAL QTY = PACKED CTNS × QTY / CARTON`. `AVAILABLE QTY = PACKED TOTAL QTY − TOTAL ASSIGNED`. Both are written as visible formulas, while the API independently recalculates and validates them before returning data. A provisional SKU may have `QTY / CARTON = 0`; it can be ordered by direct `T-QTY`, but it cannot produce complete packed cartons until a positive carton quantity is recorded. Manual corrections use deltas, cannot make any stock bucket negative, and append the operator-entered reason to `NOTES` rather than deleting history.
 
 ## RECEIVING LOG
 
@@ -62,7 +62,7 @@ Append-only. Starting packing appends an `IN PACKING` event. Finishing appends a
 
 Append-only. This is the source for preventing double assignment.
 
-Phase 8 creates an allocation automatically only when the operator explicitly links packing to an exact order line. Its notes include the source packing ID.
+Finishing packing creates an allocation automatically only when the operator explicitly linked the packing session to an exact order line. Its notes include the source packing ID, and assignment is capped at the line's remaining demand.
 
 Direct reservations append a positive `QTY ASSIGNED`. Cancellation never removes that row: it appends a new allocation event with the negative quantity and a notes prefix of `[CANCELS: original-allocation-id]`.
 
@@ -85,7 +85,7 @@ Every attempted send is logged. A successful row has `SENT AT`; a failed row has
 - Validate headers before every mutation.
 - Read by immutable ID; do not persist row numbers as identity.
 - Record timestamps in ISO 8601 and display them in the operator's local timezone.
-- A retry with the same idempotency key must not duplicate an append.
+- A retry with the same idempotency key must not duplicate an append during one running API process. The current in-memory guards are not durable across restarts.
 - Google Sheets timeouts and transient throttling responses use bounded exponential-backoff retries before an operator-facing error is returned.
 - Concurrent reads for tabs in the same workbook are batched, duplicate in-flight reads are shared, and a short read-through cache is invalidated immediately after application writes.
 - Never physically delete a business row from the application.

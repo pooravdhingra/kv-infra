@@ -1,70 +1,72 @@
 # API contract
 
-All endpoints use JSON under `/api`. Successful responses use `{ "data": ... }`; failures use `{ "error": { "code": "...", "message": "...", "details"?: ... } }`. Mutating requests will accept an `Idempotency-Key` header.
+This contract reflects API version `0.11.0`. All endpoints use JSON under `/api`. Successful responses use `{ "data": ... }`; failures use `{ "error": { "code": "...", "message": "...", "details"?: ... } }`.
+
+Append-producing order creation, receiving, packing, allocation/cancellation, and supplier-request endpoints accept an `Idempotency-Key` header. Their current duplicate guards are process-local; they protect ordinary client retries during one API process lifetime but are not a durable cross-restart idempotency store.
 
 ## Implemented endpoints
 
-| Method | Path                                           | Purpose                                              |
-| ------ | ---------------------------------------------- | ---------------------------------------------------- |
-| GET    | `/api/health`                                  | Process health and version                           |
-| GET    | `/api/auth/session`                            | Read the current Operator or Owner session           |
-| POST   | `/api/auth/login`                              | Create a signed role session                         |
-| POST   | `/api/auth/logout`                             | Clear the current role session                       |
-| GET    | `/api/dashboard`                               | Prioritized operator queue and overview              |
-| GET    | `/api/google/status`                           | Configuration and local token status                 |
-| GET    | `/api/google/auth-url`                         | Signed Google OAuth authorization URL                |
-| GET    | `/api/google/callback`                         | OAuth callback; encrypts token and redirects         |
-| POST   | `/api/google/disconnect`                       | Removes the locally stored authorization             |
-| POST   | `/api/google/test`                             | Tests files and exact master/inventory headers       |
-| GET    | `/api/skus`                                    | List SKUs from Packing Master                        |
-| GET    | `/api/skus/:sku`                               | Read one SKU                                         |
-| POST   | `/api/skus`                                    | Create SKU and ensure its Inventory row              |
-| PUT    | `/api/skus/:sku`                               | Update master data and Inventory identity fields     |
-| DELETE | `/api/skus/:sku`                               | Archive SKU and remove it from active views          |
-| GET    | `/api/inventory`                               | List calculated inventory for all active SKUs        |
-| GET    | `/api/inventory/:sku`                          | Read one calculated inventory position               |
-| POST   | `/api/inventory/manual-adjustment`             | Apply an audited inventory correction                |
-| GET    | `/api/orders`                                  | List orders represented by valid order tabs          |
-| POST   | `/api/orders`                                  | Create an order tab and run its first stock check    |
-| GET    | `/api/orders/:orderId`                         | Read an order and its current stock position         |
-| PUT    | `/api/orders/:orderId`                         | Edit a pending order and append new order lines      |
-| DELETE | `/api/orders/:orderId/lines/:orderLineId`      | Audit-remove a line and detach its workflow links    |
-| POST   | `/api/orders/:orderId/stock-check`             | Refresh stock state in the response and order tab    |
-| POST   | `/api/orders/:orderId/ship`                    | Complete a fully reserved order                      |
-| POST   | `/api/receiving`                               | Log a receipt and increase unpacked inventory        |
-| GET    | `/api/receiving/open-order-options/:sku`       | List open exact order lines for an SKU               |
-| GET    | `/api/packing`                                 | List packing sessions and unpacked stock             |
-| POST   | `/api/packing/start`                           | Move unpacked stock into an append-logged session    |
-| POST   | `/api/packing/:packingId/finish`               | Reconcile QA and move complete cartons to packed     |
-| GET    | `/api/receiving?limit=20`                      | List recent receipt events                           |
-| GET    | `/api/suppliers`                               | List unique known suppliers from Supplier Master     |
-| GET    | `/api/suppliers/:sku`                          | List prioritized suppliers configured for an SKU     |
-| POST   | `/api/orders/:orderId/allocate`                | Reserve packed stock for an exact order line         |
-| GET    | `/api/allocations?orderId=...`                 | List allocation history                              |
-| POST   | `/api/allocations/:id/cancel`                  | Append a compensating cancellation and release stock |
-| GET    | `/api/supplier-requests`                       | List supplier requests                               |
-| GET    | `/api/supplier-requests/pending`               | List requests not marked received                    |
-| POST   | `/api/supplier-requests`                       | Validate shortfall, send, and record a request       |
-| POST   | `/api/supplier-requests/bulk`                  | Group approved requests by supplier and send         |
-| POST   | `/api/supplier-requests/:id/send-followup`     | Send one guarded follow-up                           |
-| POST   | `/api/supplier-requests/send-due-followups`    | Send all currently due follow-ups                    |
-| POST   | `/api/supplier-requests/:id/mark-confirmed`    | Mark supplier confirmation                           |
-| POST   | `/api/supplier-requests/:id/mark-received`     | Stop follow-ups and mark received                    |
-| POST   | `/api/supplier-requests/:id/disable-followups` | Disable automatic follow-ups                         |
-| POST   | `/api/supplier-requests/:id/retry`             | Retry a failed initial send                          |
-| GET    | `/api/whatsapp/status`                         | Read Baileys connection state                        |
-| POST   | `/api/whatsapp/connect`                        | Start or restore the WhatsApp connection             |
-| POST   | `/api/whatsapp/disconnect`                     | Log out and remove the saved linked-device session   |
-| GET    | `/api/whatsapp/qr`                             | Return the current pairing QR payload                |
-| POST   | `/api/whatsapp/send`                           | Send and append-log a direct text message            |
-| GET    | `/api/client-order-links`                      | List customer-specific public order links            |
-| POST   | `/api/client-order-links`                      | Create a signed single-submit order link             |
-| POST   | `/api/client-order-links/:id/disable`          | Take down a public order link                        |
-| GET    | `/api/client-order-links/public-tools`         | Read the configured permanent SKU form URL           |
-| GET    | `/api/public/orders/:token`                    | Open a client form or submitted order summary        |
-| POST   | `/api/public/orders/:token`                    | Submit the customer order once                       |
-| GET    | `/api/public/sku-form/:token`                  | Validate access to the permanent SKU form            |
-| POST   | `/api/public/sku-form/:token`                  | Create an SKU through the permanent private link     |
+| Method | Path                                                  | Purpose                                              |
+| ------ | ----------------------------------------------------- | ---------------------------------------------------- |
+| GET    | `/api/health`                                         | Process health and version                           |
+| GET    | `/api/auth/session`                                   | Read the current Operator or Owner session           |
+| POST   | `/api/auth/login`                                     | Create a signed role session                         |
+| POST   | `/api/auth/logout`                                    | Clear the current role session                       |
+| GET    | `/api/dashboard`                                      | Prioritized operator queue and overview              |
+| GET    | `/api/google/status`                                  | Configuration and local token status                 |
+| GET    | `/api/google/auth-url`                                | Signed Google OAuth authorization URL                |
+| GET    | `/api/google/callback`                                | OAuth callback; encrypts token and redirects         |
+| POST   | `/api/google/disconnect`                              | Removes the locally stored authorization             |
+| POST   | `/api/google/test`                                    | Tests files and exact master/inventory headers       |
+| GET    | `/api/skus`                                           | List SKUs from Packing Master                        |
+| GET    | `/api/skus/:sku`                                      | Read one SKU                                         |
+| POST   | `/api/skus`                                           | Create SKU and ensure its Inventory row              |
+| PUT    | `/api/skus/:sku`                                      | Update master data and Inventory identity fields     |
+| DELETE | `/api/skus/:sku`                                      | Archive SKU and remove it from active views          |
+| GET    | `/api/inventory`                                      | List calculated inventory for all active SKUs        |
+| GET    | `/api/inventory/:sku`                                 | Read one calculated inventory position               |
+| POST   | `/api/inventory/manual-adjustment`                    | Apply an audited inventory correction                |
+| GET    | `/api/orders`                                         | List orders represented by valid order tabs          |
+| POST   | `/api/orders`                                         | Create an order tab and run its first stock check    |
+| GET    | `/api/orders/:orderId`                                | Read an order and its current stock position         |
+| PUT    | `/api/orders/:orderId`                                | Edit a pending order and append new order lines      |
+| DELETE | `/api/orders/:orderId/lines/:orderLineId`             | Audit-remove a line and detach its workflow links    |
+| POST   | `/api/orders/:orderId/stock-check`                    | Refresh stock state in the response and order tab    |
+| POST   | `/api/orders/:orderId/ship`                           | Complete a fully reserved order                      |
+| POST   | `/api/receiving`                                      | Log a receipt and increase unpacked inventory        |
+| GET    | `/api/receiving/open-order-options/:sku`              | List open exact order lines for an SKU               |
+| GET    | `/api/packing`                                        | List packing sessions and unpacked stock             |
+| POST   | `/api/packing/start`                                  | Move unpacked stock into an append-logged session    |
+| POST   | `/api/packing/:packingId/finish`                      | Reconcile QA and move complete cartons to packed     |
+| GET    | `/api/receiving?limit=20`                             | List recent receipt events                           |
+| GET    | `/api/suppliers`                                      | List unique known suppliers from Supplier Master     |
+| GET    | `/api/suppliers/:sku`                                 | List prioritized suppliers configured for an SKU     |
+| POST   | `/api/orders/:orderId/allocate`                       | Reserve packed stock for an exact order line         |
+| GET    | `/api/allocations?orderId=...`                        | List allocation history                              |
+| POST   | `/api/allocations/:allocationId/cancel`               | Append a compensating cancellation and release stock |
+| GET    | `/api/supplier-requests`                              | List supplier requests                               |
+| GET    | `/api/supplier-requests/pending`                      | List requests not marked received                    |
+| POST   | `/api/supplier-requests`                              | Validate shortfall, send, and record a request       |
+| POST   | `/api/supplier-requests/bulk`                         | Group approved requests by supplier and send         |
+| POST   | `/api/supplier-requests/:requestId/send-followup`     | Send one guarded follow-up                           |
+| POST   | `/api/supplier-requests/send-due-followups`           | Send all currently due follow-ups                    |
+| POST   | `/api/supplier-requests/:requestId/mark-confirmed`    | Mark supplier confirmation                           |
+| POST   | `/api/supplier-requests/:requestId/mark-received`     | Stop follow-ups and mark received                    |
+| POST   | `/api/supplier-requests/:requestId/disable-followups` | Disable automatic follow-ups                         |
+| POST   | `/api/supplier-requests/:requestId/retry`             | Retry a failed initial send                          |
+| GET    | `/api/whatsapp/status`                                | Read Baileys connection state                        |
+| POST   | `/api/whatsapp/connect`                               | Start or restore the WhatsApp connection             |
+| POST   | `/api/whatsapp/disconnect`                            | Log out and remove the saved linked-device session   |
+| GET    | `/api/whatsapp/qr`                                    | Return the current pairing QR payload                |
+| POST   | `/api/whatsapp/send`                                  | Send and append-log a direct text message            |
+| GET    | `/api/client-order-links`                             | List customer-specific public order links            |
+| POST   | `/api/client-order-links`                             | Create a signed single-submit order link             |
+| POST   | `/api/client-order-links/:id/disable`                 | Take down a public order link                        |
+| GET    | `/api/client-order-links/public-tools`                | Read the configured permanent SKU form URL           |
+| GET    | `/api/public/orders/:token`                           | Open a client form or submitted order summary        |
+| POST   | `/api/public/orders/:token`                           | Submit the customer order once                       |
+| GET    | `/api/public/sku-form/:token`                         | Validate access to the permanent SKU form            |
+| POST   | `/api/public/sku-form/:token`                         | Create an SKU through the permanent private link     |
 
 Except for health, the three auth endpoints, and the four `/api/public/*` capability endpoints, every API route requires a valid signed session cookie. Public order URLs contain an HMAC signature derived from `SESSION_SECRET`; the signature is never stored in Sheets, a link submits at most one order, and completed or explicitly disabled links return HTTP 410. The permanent SKU endpoint requires the exact `PUBLIC_SKU_FORM_TOKEN`. Login accepts `{ "role": "OPERATOR" | "OWNER", "password": "..." }`. Passwords remain server-side environment secrets. Sessions last 12 hours by default and use a signed, HttpOnly, SameSite cookie; the cookie is marked Secure when `APP_BASE_URL` uses HTTPS. Only the `AUTH_REQUIRED` error code indicates that this application session has expired; a 401 from Google or another integration must be shown as an integration error without signing the operator out. Five consecutive failures from one client temporarily lock further attempts for five minutes. Operator and Owner currently have the same application access, but the role is retained in the session for later authorization rules.
 

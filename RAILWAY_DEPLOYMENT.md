@@ -1,5 +1,7 @@
 # Railway deployment
 
+This runbook matches the `0.11.0` single-container Express + Vite build. Use `RAILWAY_STAGING.md` for the isolated pre-production environment and `HELP.md` for operator behavior after deployment.
+
 This deployment runs the React application, Express API, WhatsApp connection, and follow-up scheduler in one Railway service. Google Sheets remain the business datastore. A single Railway volume preserves only the encrypted Google OAuth token and Baileys linked-device credentials.
 
 ## 1. Before opening Railway
