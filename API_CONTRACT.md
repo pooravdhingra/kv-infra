@@ -46,8 +46,7 @@ Append-producing order creation, receiving, packing, allocation/cancellation, an
 | POST   | `/api/allocations/:allocationId/cancel`               | Append a compensating cancellation and release stock |
 | GET    | `/api/supplier-requests`                              | List supplier requests                               |
 | GET    | `/api/supplier-requests/pending`                      | List requests not marked received                    |
-| POST   | `/api/supplier-requests`                              | Validate shortfall, send, and record a request       |
-| POST   | `/api/supplier-requests/bulk`                         | Group approved requests by supplier and send         |
+| POST   | `/api/supplier-requests/bulk`                         | Save approved supplier drafts                        |
 | POST   | `/api/supplier-requests/:requestId/record-message`    | Record operator-confirmed send. Returns 204.         |
 | POST   | `/api/supplier-requests/:requestId/mark-confirmed`    | Mark supplier confirmation                           |
 | POST   | `/api/supplier-requests/:requestId/mark-received`     | Stop follow-ups and mark received                    |
@@ -185,7 +184,7 @@ Cancellation uses the append-only allocation ledger as its active-state source. 
 
 Creation saves drafts. It accepts `orderId`, `orderLineId`, a configured `supplierNumber`, a quantity within the shortfall, optional `messageBody`, `followUpEnabled`, and notes.
 
-The grouped review UI submits approved drafts to `/api/supplier-requests/bulk`. Each draft retains independent supplier, quantity, editable message, follow-up, and notes fields; no request is submitted until the operator explicitly approves every displayed draft. The API validates the whole batch before sending, groups drafts by the selected supplier number, combines each supplier's items into one numbered message, and retains one Supplier Requests row per order line. Distinct supplier messages are sent sequentially with a randomized 5–55 second gap.
+The order review submits approved shortfalls to `/api/supplier-requests/bulk`. Each order line retains its own request row. The send queue combines all active initial drafts for the same normalized supplier phone number across pending orders. Recording the send checks the reviewed request IDs against the current group before updating those rows together.
 
 Record-message accepts `kind` of `initial`, `follow-up`, or `delivery`. Initial recording requires the reviewed group’s `expectedRequestIds`. Follow-up recording requires `expectedFollowUpAt` from the due draft. The endpoint only writes workflow state.
 

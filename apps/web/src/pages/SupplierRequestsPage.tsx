@@ -20,21 +20,24 @@ const displayDate = (value: string | null) =>
   value ? new Date(value).toLocaleString() : "—";
 
 export const SupplierRequestsPage = () => {
-  const created = new URLSearchParams(window.location.search).get("created");
   const [requests, setRequests] = useState<SupplierRequest[]>([]);
-  const [message, setMessage] = useState(
-    created === "group"
-      ? "Approved supplier requests processed."
-      : created
-        ? "Supplier request recorded."
-        : "",
-  );
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 
   const refresh = async () => setRequests(await listSupplierRequests());
 
   useEffect(() => {
-    void refresh().catch((error) => setMessage(apiErrorMessage(error)));
+    const load = () =>
+      void refresh()
+        .catch((error) => setMessage(apiErrorMessage(error)))
+        .finally(() => setLoading(false));
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) load();
+    };
+    load();
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
   }, []);
 
   const run = async (
@@ -60,9 +63,10 @@ export const SupplierRequestsPage = () => {
   const drafts = new Map<string, SupplierRequest[]>();
   for (const request of requests) {
     if (request.status !== "DRAFT" || !request.orderPending) continue;
-    const group = drafts.get(request.messageGroupId) ?? [];
+    const key = request.supplierNumber;
+    const group = drafts.get(key) ?? [];
     group.push(request);
-    drafts.set(request.messageGroupId, group);
+    drafts.set(key, group);
   }
   const item = (request: SupplierRequest) => ({
     itemDescription: request.itemDescription,
@@ -73,6 +77,8 @@ export const SupplierRequestsPage = () => {
     ...Array.from(drafts.values(), (group) => ({
       request: group[0]!,
       label: "Initial request",
+      lineCount: group.length,
+      orderIds: [...new Set(group.map((request) => request.orderId))],
       body: combineInitialOrderMessages(
         group.map((request) => ({
           messageBody: request.messageBody,
@@ -89,6 +95,8 @@ export const SupplierRequestsPage = () => {
       .map((request) => ({
         request,
         label: "Follow-up due",
+        lineCount: 1,
+        orderIds: [request.orderId],
         body: followUpMessage([item(request)]),
         input: {
           kind: "follow-up",
@@ -100,6 +108,8 @@ export const SupplierRequestsPage = () => {
       .map((request) => ({
         request,
         label: "Delivery confirmation",
+        lineCount: 1,
+        orderIds: [request.orderId],
         body: "Hello Bhaiya, material receive ho gaya. Thank you.",
         input: { kind: "delivery" } satisfies RecordSupplierMessage,
       })),
@@ -113,30 +123,48 @@ export const SupplierRequestsPage = () => {
         </div>
       </div>
       {message && <div className="notice">{message}</div>}
-      <h2>Messages to send</h2>
-      <p>
-        Send each message in WhatsApp Web, then return here to mark it sent.
-      </p>
-      {queue.length === 0 && <p>No messages waiting.</p>}
-      {queue.map(({ request, label, body, input }) => {
-        const key = `${request.requestId}-${input.kind}-${request.nextFollowUpAt ?? ""}-${body}`;
-        return (
-          <MessageDraft
-            key={key}
-            label={label}
-            request={request}
-            body={body}
-            busy={Boolean(busy)}
-            onRecord={() =>
-              void run(
-                key,
-                () => recordSupplierMessage(request.requestId, input),
-                "Send recorded.",
-              )
-            }
-          />
-        );
-      })}
+      <section
+        className="supplier-queue"
+        aria-labelledby="supplier-queue-heading"
+      >
+        <h2 id="supplier-queue-heading">
+          Messages to send <span>{queue.length}</span>
+        </h2>
+        <p>
+          Send each message in WhatsApp Web, then return here to mark it sent.
+        </p>
+        {loading ? (
+          <p>Loading messages…</p>
+        ) : (
+          queue.length === 0 && (
+            <p className="supplier-queue-empty">No messages waiting.</p>
+          )
+        )}
+        <div className="supplier-draft-grid">
+          {queue.map(({ request, label, body, input, lineCount, orderIds }) => {
+            const key = JSON.stringify([request.requestId, input, body]);
+            return (
+              <MessageDraft
+                key={key}
+                label={label}
+                lineCount={lineCount}
+                orderIds={orderIds}
+                request={request}
+                body={body}
+                busy={Boolean(busy)}
+                onRecord={() =>
+                  void run(
+                    key,
+                    () => recordSupplierMessage(request.requestId, input),
+                    "Send recorded.",
+                  )
+                }
+              />
+            );
+          })}
+        </div>
+      </section>
+      <h2 className="supplier-register-title">Request register</h2>
       <div className="metric-grid request-metrics">
         <div className="metric-primary">
           <span>Pending</span>
@@ -264,12 +292,16 @@ export const SupplierRequestsPage = () => {
 
 const MessageDraft = ({
   label,
+  lineCount,
+  orderIds,
   request,
   body,
   busy,
   onRecord,
 }: {
   label: string;
+  lineCount: number;
+  orderIds: string[];
   request: SupplierRequest;
   body: string;
   busy: boolean;
@@ -278,28 +310,39 @@ const MessageDraft = ({
   const [draft, setDraft] = useState(body);
   const [opened, setOpened] = useState(false);
   return (
-    <article className="settings-section">
-      <h3>
-        {label} · {request.selectedSupplier}
-      </h3>
-      <p>
-        {request.supplierNumber} · {request.orderId}
-      </p>
-      <label>
+    <article className="supplier-draft-card">
+      <header>
+        <span className="supplier-draft-kind">{label}</span>
+        <h3>{request.selectedSupplier}</h3>
+        <p>
+          +{request.supplierNumber} · {lineCount}{" "}
+          {lineCount === 1 ? "item" : "items"}
+        </p>
+        <ul className="supplier-draft-orders" aria-label="Included orders">
+          {orderIds.map((orderId) => (
+            <li key={orderId}>
+              <a href={`/orders/${encodeURIComponent(orderId)}`}>{orderId}</a>
+            </li>
+          ))}
+        </ul>
+      </header>
+      <label className="supplier-draft-label">
         Message
-        <textarea
-          rows={5}
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setOpened(false);
-          }}
-        />
+        <div className="supplier-draft-editor" data-replica={draft + " "}>
+          <textarea
+            rows={1}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setOpened(false);
+            }}
+          />
+        </div>
       </label>
-      <div className="button-row">
+      <div className="supplier-draft-actions">
         {draft.trim() && (
           <a
-            className="secondary-button"
+            className="primary-button"
             href={whatsappWebDraftUrl(request.supplierNumber, draft)}
             target="_blank"
             rel="noopener noreferrer"
@@ -310,7 +353,7 @@ const MessageDraft = ({
         )}
         <button
           type="button"
-          className="primary-button"
+          className="secondary-button"
           disabled={busy || !opened}
           onClick={onRecord}
         >

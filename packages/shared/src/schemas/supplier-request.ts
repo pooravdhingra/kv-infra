@@ -56,7 +56,7 @@ export const updateSupplierRequestNotesSchema = z.object({
 
 export const recordSupplierMessageSchema = z.object({
   kind: z.enum(["initial", "follow-up", "delivery"]),
-  expectedRequestIds: z.array(z.string().min(1)).min(1).max(200).optional(),
+  expectedRequestIds: z.array(z.string().min(1)).min(1).optional(),
   expectedFollowUpAt: z.string().datetime().optional(),
 });
 export type RecordSupplierMessage = z.input<typeof recordSupplierMessageSchema>;

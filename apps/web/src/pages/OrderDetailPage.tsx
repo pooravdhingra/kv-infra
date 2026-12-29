@@ -27,7 +27,7 @@ const statusLabel = {
 const actionLabel: Record<OrderAction, string> = {
   RESERVE_STOCK: "Reserve stock",
   START_PACKING: "Start packing",
-  REQUEST_SUPPLIER: "Request supplier",
+  REQUEST_SUPPLIER: "Supplier shortfall",
   MARK_RECEIVED: "Mark received",
   RECEIVE_MATERIAL: "Receive material",
   NO_ACTION: "Ready",
@@ -42,7 +42,6 @@ const actionHref = (action: OrderAction, orderId: string, line: OrderLine) => {
   if (action === "START_PACKING") return `/packing/start?${params}`;
   if (action === "MARK_RECEIVED" || action === "RECEIVE_MATERIAL")
     return `/receiving?${params}`;
-  if (action === "REQUEST_SUPPLIER") return `/supplier-requests/new?${params}`;
   return null;
 };
 
@@ -308,7 +307,10 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
                 </span>
               )}
               {line.alternativeActions
-                .filter((action) => action !== "NO_ACTION")
+                .filter(
+                  (action) =>
+                    action !== "NO_ACTION" && action !== "REQUEST_SUPPLIER",
+                )
                 .slice(0, 2)
                 .map((action) => {
                   const href = actionHref(action, order.orderId, line);

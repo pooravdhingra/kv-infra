@@ -131,10 +131,6 @@ export class SupplierRequestService {
     );
   }
 
-  async create(input: unknown, idempotencyKey?: string) {
-    return (await this.createBulk({ requests: [input] }, idempotencyKey))[0]!;
-  }
-
   createBulk(input: unknown, idempotencyKey?: string) {
     return this.serialize(() => this.createDrafts(input, idempotencyKey));
   }
@@ -483,47 +479,59 @@ export class SupplierRequestService {
         return;
       }
       const group = records.filter(
-        (item) => item.messageGroupId === record.messageGroupId,
+        (item) => item.supplierNumber === record.supplierNumber,
       );
-      const drafts = group.filter((item) => item.status === "DRAFT");
+      const pendingOrders = new Set(
+        (await this.orders.list())
+          .filter((order) => order.status === "PENDING")
+          .map((order) => order.orderId),
+      );
+      const drafts = group.filter(
+        (item) => item.status === "DRAFT" && pendingOrders.has(item.orderId),
+      );
+      const reviewed = group.filter((item) =>
+        expectedRequestIds?.includes(item.requestId),
+      );
+      const alreadyRecorded =
+        reviewed.length === expectedRequestIds?.length &&
+        reviewed.every(
+          (item) =>
+            item.status === "SENT" ||
+            item.status === "CONFIRMED" ||
+            item.status === "RECEIVED",
+        );
+      if (alreadyRecorded) {
+        for (const item of reviewed) {
+          if (item.status === "SENT" && pendingOrders.has(item.orderId))
+            await this.orders.setSupplierRequestStatus(
+              item.orderId,
+              item.orderLineId,
+              "SENT",
+            );
+        }
+        return;
+      }
       if (
-        drafts.length &&
-        (!expectedRequestIds ||
-          JSON.stringify(drafts.map((item) => item.requestId).sort()) !==
-            JSON.stringify([...expectedRequestIds].sort()))
+        !drafts.length ||
+        record.status !== "DRAFT" ||
+        !expectedRequestIds ||
+        JSON.stringify(drafts.map((item) => item.requestId).sort()) !==
+          JSON.stringify([...expectedRequestIds].sort())
       )
         throw new AppError(
           409,
           "MESSAGE_GROUP_CHANGED",
           "Refresh the queue and review the remaining draft lines.",
         );
-      const orders = await this.orders.list();
-      if (
-        drafts.some(
-          (item) =>
-            !orders.some(
-              (order) =>
-                order.orderId === item.orderId && order.status === "PENDING",
-            ),
-        )
-      )
-        throw new AppError(
-          409,
-          "ORDER_COMPLETED",
-          "This order is no longer pending",
-        );
-      if (drafts.length)
-        await this.repository.writeMany(
-          drafts.map((item) => ({
-            ...item,
-            status: "SENT",
-            lastMessageAt: now,
-            nextFollowUpAt: item.followUpEnabled ? plusThreeDays(now) : null,
-          })),
-        );
-      for (const item of group.filter(
-        (item) => item.status === "DRAFT" || item.status === "SENT",
-      ))
+      await this.repository.writeMany(
+        drafts.map((item) => ({
+          ...item,
+          status: "SENT",
+          lastMessageAt: now,
+          nextFollowUpAt: item.followUpEnabled ? plusThreeDays(now) : null,
+        })),
+      );
+      for (const item of drafts)
         await this.orders.setSupplierRequestStatus(
           item.orderId,
           item.orderLineId,

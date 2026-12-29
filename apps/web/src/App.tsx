@@ -16,7 +16,6 @@ import { StartPackingPage } from "./pages/StartPackingPage";
 import { FinishPackingPage } from "./pages/FinishPackingPage";
 import { SkuMasterPage } from "./pages/SkuMasterPage";
 import { SupplierRequestsPage } from "./pages/SupplierRequestsPage";
-import { NewSupplierRequestPage } from "./pages/NewSupplierRequestPage";
 import { GroupSupplierRequestsPage } from "./pages/GroupSupplierRequestsPage";
 import { AuthPage } from "./pages/AuthPage";
 import { getAuthSession, getHealth, logout } from "./api/client";
@@ -64,7 +63,6 @@ const Workspace = ({
     "/packing/start": <StartPackingPage />,
     "/settings": <SettingsPage />,
     "/supplier-requests": <SupplierRequestsPage />,
-    "/supplier-requests/new": <NewSupplierRequestPage />,
     "/supplier-requests/group": <GroupSupplierRequestsPage />,
   };
 

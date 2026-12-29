@@ -145,7 +145,7 @@ describe("supplier request messages", () => {
     expect(url.searchParams.get("text")).toBe("Hello & goodbye\nनमस्ते");
   });
 
-  it("records grouped sends only on confirmation and blocks stale follow-ups", async () => {
+  it("records a single send across supplier drafts from different orders and blocks stale confirmations", async () => {
     const records: SupplierRequestRecord[] = [];
     let now = new Date("2026-08-04T10:00:00.000Z");
     const save = (record: SupplierRequestRecord) => {
@@ -174,10 +174,12 @@ describe("supplier request messages", () => {
           {
             orderId: "ORD-2026-0002",
             status: "PENDING",
-            items: [
-              line("ORD-2026-0002-L001", "KV-000001", "Flange big"),
-              line("ORD-2026-0002-L002", "KV-000002", "Flange small"),
-            ],
+            items: [line("ORD-2026-0002-L001", "KV-000001", "Flange big")],
+          } as never,
+          {
+            orderId: "ORD-2026-0003",
+            status: "PENDING",
+            items: [line("ORD-2026-0003-L001", "KV-000002", "Flange small")],
           } as never,
         ],
         setSupplierRequestStatus: async (_orderId, orderLineId) => {
@@ -190,7 +192,7 @@ describe("supplier request messages", () => {
             sku,
             itemDescription: "Flange",
             name: "ABC Supplier",
-            number: "9810525118",
+            number: sku === "KV-000001" ? "9810525118" : "+91 98105 25118",
             priority: 1,
           },
         ],
@@ -198,7 +200,7 @@ describe("supplier request messages", () => {
       () => now,
     );
 
-    const result = await service.createBulk({
+    const firstBatch = await service.createBulk({
       requests: [
         {
           orderId: "ORD-2026-0002",
@@ -211,10 +213,14 @@ describe("supplier request messages", () => {
           followUpEnabled: true,
           notes: "",
         },
+      ],
+    });
+    const secondBatch = await service.createBulk({
+      requests: [
         {
-          orderId: "ORD-2026-0002",
-          orderLineId: "ORD-2026-0002-L002",
-          supplierNumber: "9810525118",
+          orderId: "ORD-2026-0003",
+          orderLineId: "ORD-2026-0003-L001",
+          supplierNumber: "+91 98105 25118",
           quantity: 1000,
           messageBody: initialOrderMessage([
             { itemDescription: "Flange small", quantity: 1000, unit: "pcs" },
@@ -231,9 +237,18 @@ describe("supplier request messages", () => {
       ),
     ).toBe(true);
     expect(new Set(records.map((record) => record.messageGroupId)).size).toBe(
+      2,
+    );
+    expect(new Set(records.map((record) => record.supplierNumber)).size).toBe(
       1,
     );
     const first = records[0]!;
+    await expect(
+      service.recordMessage(first.requestId, {
+        kind: "initial",
+        expectedRequestIds: [first.requestId],
+      }),
+    ).rejects.toMatchObject({ code: "MESSAGE_GROUP_CHANGED" });
     const input = {
       kind: "initial",
       expectedRequestIds: records.map((record) => record.requestId),
@@ -272,10 +287,9 @@ describe("supplier request messages", () => {
     await service.recordMessage(first.requestId, { kind: "delivery" });
     expect(records[0]!.deliveryConfirmationPending).toBe(false);
     expect(records).toHaveLength(2);
-    expect(result.map((item) => item.requestId)).toEqual([
-      "REQ-2026-0001",
-      "REQ-2026-0002",
-    ]);
+    expect(
+      [...firstBatch, ...secondBatch].map((item) => item.requestId),
+    ).toEqual(["REQ-2026-0001", "REQ-2026-0002"]);
     expect(statuses).toContain("ORD-2026-0002-L001");
   });
 });
