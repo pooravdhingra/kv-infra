@@ -4,11 +4,17 @@ This is the active `0.11.0` workbook contract. Column names and order below are 
 
 ## PACKING MASTER LIST
 
-`SKU`, `ITEM DESCRIPTION`, `QUANTITY/CTN`, `UNIT`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, `HEIGHT`, `OEM`
+`SKU`, `ITEM DESCRIPTION`, `QUANTITY/CTN`, `UNIT`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, `HEIGHT`, `OEM`, `MODEL`
 
 One row per SKU. Creating a SKU also creates its zero-valued inventory row if absent.
 
-New SKU identifiers encode the OEM and maintain independent sequences: `KV-B0001` for Bajaj, `KV-T0001` for TVS, `KV-P0001` for Piaggio, and `KV-X0001` for Other. Four digits are the minimum; sequences expand naturally to five or more digits. Existing `KV-000001`-style and other legacy identifiers remain valid and unchanged. `OEM` stores `Bajaj`, `TVS`, `Piaggio`, or `Other`. When upgrading the previous eight-column sheet, the application adds `OEM` as column I and infers existing rows from their encoded identifier; legacy identifiers default to `Other`. New SKU units are `pcs`, `set`, or `kit`, and item descriptions are stored in uppercase. `WEIGHT/CTN` is stored in kilograms; `LENGTH`, `BREADTH`, and `HEIGHT` are stored in inches. A provisional SKU may be created with only OEM and item description; `QUANTITY/CTN`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, and `HEIGHT` are stored as `0` until measured and edited, and `UNIT` defaults to `pcs`.
+New SKU identifiers encode the OEM and maintain independent sequences: `KV-B0001` for Bajaj, `KV-T0001` for TVS, `KV-P0001` for Piaggio, and `KV-X0001` for Other. Four digits are the minimum; sequences expand naturally to five or more digits. Existing `KV-000001`-style and other legacy identifiers remain valid and unchanged. `OEM` stores `Bajaj`, `TVS`, `Piaggio`, or `Other`. When upgrading the previous eight-column sheet, the application adds `OEM` as column I and infers existing rows from their encoded identifier; legacy identifiers default to `Other`. New SKU units are `pcs`, `set`, or `kit`, and item descriptions are stored in uppercase. `WEIGHT/CTN` is stored in kilograms; `LENGTH`, `BREADTH`, and `HEIGHT` are stored in inches. A provisional SKU may be created with OEM, model, and item description; `QUANTITY/CTN`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, and `HEIGHT` are stored as `0` until measured and edited, and `UNIT` defaults to `pcs`.
+
+## MODEL MASTER
+
+`OEM`, `MODEL`
+
+One row per OEM and model. Model names are trimmed and unique per OEM ignoring case. The app creates this tab on first access. Packing Master column J stores the canonical model name. The app adds the header to the exact prior Packing Master layout and leaves existing model cells blank. New SKU writes require a model registered for the SKU's OEM.
 
 ## CLIENT ORDER LINKS
 

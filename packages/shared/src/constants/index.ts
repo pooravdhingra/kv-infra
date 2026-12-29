@@ -23,7 +23,10 @@ export const PACKING_MASTER_HEADERS = [
   "BREADTH",
   "HEIGHT",
   "OEM",
+  "MODEL",
 ] as const;
+
+export const MODEL_MASTER_HEADERS = ["OEM", "MODEL"] as const;
 
 export const LEGACY_PACKING_MASTER_HEADERS = PACKING_MASTER_HEADERS.slice(0, 8);
 

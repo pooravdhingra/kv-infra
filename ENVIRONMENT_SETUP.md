@@ -33,10 +33,14 @@ In the master spreadsheet, create these exact tabs and paste each header row int
 ### `PACKING MASTER LIST`
 
 ```text
-SKU	ITEM DESCRIPTION	QUANTITY/CTN	UNIT	WEIGHT/CTN	LENGTH	BREADTH	HEIGHT	OEM
+SKU	ITEM DESCRIPTION	QUANTITY/CTN	UNIT	WEIGHT/CTN	LENGTH	BREADTH	HEIGHT	OEM	MODEL
 ```
 
 Existing eight-column Packing Master tabs are upgraded automatically: the application adds column I as `OEM`, infers encoded Bajaj/TVS/Piaggio values, and uses `Other` for legacy identifiers.
+
+### `MODEL MASTER`
+
+The app creates this tab with `OEM` and `MODEL` headers. Add models from **SKU → Manage models** before creating new SKUs.
 
 ### `CLIENT ORDER LINKS`
 
@@ -125,6 +129,7 @@ GOOGLE_TOKEN_FILE=.secrets/google-oauth.json
 MASTER_SPREADSHEET_ID=your-master-spreadsheet-id
 ORDERS_SPREADSHEET_ID=your-orders-spreadsheet-id
 PACKING_MASTER_SHEET_NAME=PACKING MASTER LIST
+MODEL_MASTER_SHEET_NAME=MODEL MASTER
 SUPPLIER_MASTER_SHEET_NAME=SUPPLIER MASTER LIST
 INVENTORY_SHEET_NAME=INVENTORY
 RECEIVING_LOG_SHEET_NAME=RECEIVING LOG
@@ -188,13 +193,13 @@ curl --fail --silent -b .secrets/local-cookie.txt http://localhost:4000/api/skus
 
 Delete `.secrets/local-cookie.txt` when the smoke test is complete. It is inside a Git-ignored directory but still represents an active local session until expiry or logout.
 
-Create a fake SKU:
+After adding a Bajaj model named Pulsar in the staging or local workbook, create a fake SKU:
 
 ```bash
 curl --fail --silent \
   -b .secrets/local-cookie.txt \
   -H 'Content-Type: application/json' \
-  -d '{"oem":"Bajaj","itemDescription":"Test carton","quantityPerCarton":100,"unit":"pcs","weightPerCarton":10,"length":20,"breadth":16,"height":12}' \
+  -d '{"oem":"Bajaj","model":"Pulsar","itemDescription":"Test carton","quantityPerCarton":100,"unit":"pcs","weightPerCarton":10,"length":20,"breadth":16,"height":12}' \
   http://localhost:4000/api/skus
 ```
 

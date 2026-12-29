@@ -1,3 +1,4 @@
+import { SkuModelSelect, useSkuModels } from "../components/SkuModelSelect";
 import {
   useDeferredValue,
   useEffect,
@@ -83,6 +84,8 @@ export const ReceivingPage = () => {
   const [saving, setSaving] = useState(false);
   const [showNewSku, setShowNewSku] = useState(false);
   const [newSkuOem, setNewSkuOem] = useState<SkuOem>("Bajaj");
+  const [newSkuModel, setNewSkuModel] = useState("");
+  const { models, modelError } = useSkuModels(showNewSku);
   const [newSkuDescription, setNewSkuDescription] = useState("");
   const [creatingSku, setCreatingSku] = useState(false);
 
@@ -175,12 +178,14 @@ export const ReceivingPage = () => {
     try {
       const created = await createSku({
         oem: newSkuOem,
+        model: newSkuModel,
         itemDescription: description,
       });
       setSkus((items) => [...items, created]);
       chooseSku(created);
       setShowNewSku(false);
       setNewSkuOem("Bajaj");
+      setNewSkuModel("");
       setNewSkuDescription("");
       setMessage(
         `${created.sku} created with packing details set to zero. Complete the receipt below.`,
@@ -353,15 +358,23 @@ export const ReceivingPage = () => {
                   OEM
                   <select
                     value={newSkuOem}
-                    onChange={(event) =>
-                      setNewSkuOem(event.target.value as SkuOem)
-                    }
+                    onChange={(event) => {
+                      setNewSkuOem(event.target.value as SkuOem);
+                      setNewSkuModel("");
+                    }}
                   >
                     {skuOems.map((option) => (
                       <option key={option}>{option}</option>
                     ))}
                   </select>
                 </label>
+                <SkuModelSelect
+                  oem={newSkuOem}
+                  value={newSkuModel}
+                  models={models}
+                  onChange={setNewSkuModel}
+                />
+                {modelError && <p role="alert">{modelError}</p>}
                 <label>
                   Item description
                   <input
@@ -377,7 +390,9 @@ export const ReceivingPage = () => {
                   type="button"
                   className="secondary-button"
                   aria-busy={creatingSku}
-                  disabled={creatingSku || !newSkuDescription.trim()}
+                  disabled={
+                    creatingSku || !newSkuDescription.trim() || !newSkuModel
+                  }
                   onClick={() => void addNewSku()}
                 >
                   {creatingSku ? "Creating…" : "Create and select SKU"}

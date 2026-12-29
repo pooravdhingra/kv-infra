@@ -153,7 +153,7 @@ export class OrderService {
 
   constructor(
     private readonly repository: OrderRepository,
-    private readonly skuRepository: SkuRepository,
+    private readonly skuRepository: Pick<SkuRepository, "listSkus">,
     private readonly inventoryService: Pick<InventoryService, "list">,
     private readonly allocationRepository?: Pick<
       AllocationRepository,

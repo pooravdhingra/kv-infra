@@ -4,15 +4,19 @@ import {
   skuOems,
   type Sku,
   type SkuOem,
+  type SkuModel,
 } from "@kv-infra/shared";
 
 import {
   apiErrorMessage,
+  addSkuModel,
   createSku,
   deleteSku,
   listSkus,
   updateSku,
 } from "../api/client";
+
+import { SkuModelSelect, useSkuModels } from "../components/SkuModelSelect";
 
 type NumericSkuField =
   "quantityPerCarton" | "weightPerCarton" | "length" | "breadth" | "height";
@@ -22,6 +26,7 @@ type SkuForm = Omit<Sku, NumericSkuField> &
 
 const emptySku: SkuForm = {
   sku: "",
+  model: "",
   itemDescription: "",
   quantityPerCarton: "",
   unit: "pcs",
@@ -41,6 +46,7 @@ const numberFields = [
 
 const skuToForm = (sku: Sku): SkuForm => ({
   ...sku,
+  model: sku.model ?? "",
   quantityPerCarton: sku.quantityPerCarton || "",
   weightPerCarton: sku.weightPerCarton || "",
   length: sku.length || "",
@@ -55,6 +61,8 @@ export const SkuMasterPage = () => {
   const [skus, setSkus] = useState<Sku[]>([]);
   const [form, setForm] = useState<SkuForm>(emptySku);
   const [oem, setOem] = useState<SkuOem>("Bajaj");
+  const { models, setModels, modelError } = useSkuModels();
+  const [manageModels, setManageModels] = useState(false);
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
@@ -108,13 +116,17 @@ export const SkuMasterPage = () => {
         height: form.height === "" ? 0 : form.height,
       };
       if (editing) {
-        await updateSku(form.sku, details);
+        await updateSku(form.sku, {
+          ...details,
+          ...(form.model ? { model: form.model } : {}),
+        });
         setMessage(`${form.sku} updated.`);
       } else {
         const created = await createSku({
           ...details,
           unit: form.unit as (typeof skuCreationUnits)[number],
           oem,
+          model: form.model ?? "",
         });
         setMessage(`${created.sku} created with its inventory row.`);
       }
@@ -130,7 +142,7 @@ export const SkuMasterPage = () => {
   };
 
   const filtered = skus.filter((sku) =>
-    `${sku.sku} ${sku.itemDescription}`
+    `${sku.sku} ${sku.itemDescription} ${sku.oem ?? ""} ${sku.model ?? ""}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -164,15 +176,39 @@ export const SkuMasterPage = () => {
         <div>
           <h1>SKU</h1>
         </div>
-        <span>{skus.length} SKUs</span>
+        <button
+          type="button"
+          className="secondary-button"
+          aria-expanded={manageModels}
+          aria-controls="model-manager"
+          onClick={() => setManageModels((open) => !open)}
+        >
+          {manageModels ? "Hide model management" : "Manage models"}
+        </button>
       </div>
+
+      {manageModels && (
+        <ModelManager
+          models={models}
+          onAdded={(entry) =>
+            setModels((current) =>
+              current.some(
+                (item) => item.oem === entry.oem && item.model === entry.model,
+              )
+                ? current
+                : [...current, entry],
+            )
+          }
+        />
+      )}
+      {modelError && <p role="alert">{modelError}</p>}
 
       <div className={`master-layout ${formCollapsed ? "form-collapsed" : ""}`}>
         <div className="sku-list-panel">
           <input
             className="search-input"
-            aria-label="Search SKU or item description"
-            placeholder="Search SKU / item description"
+            aria-label="Search SKU, item description, OEM, or model"
+            placeholder="Search SKU, item, OEM or model"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -194,7 +230,12 @@ export const SkuMasterPage = () => {
               {filtered.map((sku) => (
                 <div className="table-row" role="row" key={sku.sku}>
                   <strong>{sku.sku}</strong>
-                  <span>{sku.itemDescription}</span>
+                  <span>
+                    {sku.itemDescription}
+                    <small className="sku-model-meta">
+                      {[sku.oem, sku.model].filter(Boolean).join(" · ")}
+                    </small>
+                  </span>
                   <span>{displayPackingValue(sku.quantityPerCarton)}</span>
                   <span>{sku.unit}</span>
                   <span>{displayPackingValue(sku.weightPerCarton, " kg")}</span>
@@ -260,7 +301,10 @@ export const SkuMasterPage = () => {
                 OEM
                 <select
                   value={oem}
-                  onChange={(event) => setOem(event.target.value as SkuOem)}
+                  onChange={(event) => {
+                    setOem(event.target.value as SkuOem);
+                    setForm({ ...form, model: "" });
+                  }}
                 >
                   {skuOems.map((option) => (
                     <option key={option}>{option}</option>
@@ -268,6 +312,19 @@ export const SkuMasterPage = () => {
                 </select>
               </label>
             )}
+            {editing && (
+              <label>
+                OEM
+                <input value={form.oem ?? "Other"} disabled />
+              </label>
+            )}
+            <SkuModelSelect
+              oem={editing ? (form.oem ?? "Other") : oem}
+              value={form.model ?? ""}
+              models={models}
+              required={!editing || Boolean(form.model)}
+              onChange={(model) => setForm({ ...form, model })}
+            />
             <label>
               Item description
               <input
@@ -303,7 +360,7 @@ export const SkuMasterPage = () => {
                     type="number"
                     min="0"
                     step="any"
-                    required={editing}
+
                     placeholder="Missing"
                     value={form[name]}
                     onChange={(event) => {
@@ -322,7 +379,7 @@ export const SkuMasterPage = () => {
               <button
                 className="primary-button"
                 aria-busy={savingAction === "save"}
-                disabled={saving}
+                disabled={saving || (!editing && !form.model)}
               >
                 {saving ? "Saving…" : editing ? "Save changes" : "Save SKU"}
               </button>
@@ -341,6 +398,86 @@ export const SkuMasterPage = () => {
           </form>
         </aside>
       </div>
+    </section>
+  );
+};
+
+const ModelManager = ({
+  models,
+  onAdded,
+}: {
+  models: SkuModel[];
+  onAdded: (entry: SkuModel) => void;
+}) => {
+  const [oem, setOem] = useState<SkuOem>("Bajaj");
+  const [model, setModel] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setMessage("");
+    try {
+      const entry = await addSkuModel({ oem, model });
+      onAdded(entry);
+      setModel("");
+      setMessage(`${entry.model} added under ${entry.oem}.`);
+    } catch (error) {
+      setMessage(apiErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section
+      id="model-manager"
+      className="sku-model-manager"
+      aria-labelledby="model-manager-title"
+    >
+      <h2 id="model-manager-title">Manage models</h2>
+      <form className="sku-form" onSubmit={submit}>
+        <div className="form-grid">
+          <label>
+            Model OEM
+            <select
+              value={oem}
+              onChange={(event) => {
+                setOem(event.target.value as SkuOem);
+                setMessage("");
+              }}
+            >
+              {skuOems.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            New model name
+            <input
+              value={model}
+              required
+              maxLength={100}
+              onChange={(event) => setModel(event.target.value)}
+            />
+          </label>
+        </div>
+        <button className="primary-button" disabled={saving || !model.trim()}>
+          Add model
+        </button>
+        {message && <p role="status">{message}</p>}
+      </form>
+      <h3>{oem} models</h3>
+      <ul className="sku-model-list">
+        {models
+          .filter((entry) => entry.oem === oem)
+          .map((entry) => (
+            <li key={entry.model}>{entry.model}</li>
+          ))}
+      </ul>
+      {!models.some((entry) => entry.oem === oem) && (
+        <p>No models added yet.</p>
+      )}
     </section>
   );
 };

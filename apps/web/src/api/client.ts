@@ -15,6 +15,9 @@ import {
   receiptListResponseSchema,
   receiptResponseSchema,
   skuListResponseSchema,
+  skuModelListResponseSchema,
+  skuModelResponseSchema,
+  type SkuModel,
   skuResponseSchema,
   supplierListResponseSchema,
   allocationListResponseSchema,
@@ -124,6 +127,13 @@ export const listSkus = () => {
     });
   return skuListRequest;
 };
+
+export const listSkuModels = async () =>
+  skuModelListResponseSchema.parse((await api.get("/skus/models")).data).data;
+
+export const addSkuModel = async (input: SkuModel) =>
+  skuModelResponseSchema.parse((await api.post("/skus/models", input)).data)
+    .data;
 
 export const createSku = async (input: CreateSkuRequest) =>
   skuResponseSchema.parse((await api.post("/skus", input)).data).data;

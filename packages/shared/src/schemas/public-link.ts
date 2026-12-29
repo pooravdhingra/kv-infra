@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { skuModelSchema } from "./sku.js";
 
 import { createOrderRequestSchema } from "./order.js";
 import { skuSchema } from "./sku.js";
@@ -81,7 +82,7 @@ export const publicOrderStateSchema = z.object({
 });
 
 export const publicSkuFormStatusSchema = z.object({
-  data: z.object({ enabled: z.literal(true) }),
+  data: z.object({ enabled: z.literal(true), models: z.array(skuModelSchema) }),
 });
 
 export const publicToolsSchema = z.object({

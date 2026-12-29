@@ -19,6 +19,8 @@ Append-producing order creation, receiving, packing, allocation/cancellation, an
 | POST   | `/api/google/disconnect`                              | Removes the locally stored authorization             |
 | POST   | `/api/google/test`                                    | Tests files and exact master/inventory headers       |
 | GET    | `/api/skus`                                           | List SKUs from Packing Master                        |
+| GET    | `/api/skus/models`                                    | List OEM/model pairs                                 |
+| POST   | `/api/skus/models`                                    | Add a model unique within its OEM                    |
 | GET    | `/api/skus/:sku`                                      | Read one SKU                                         |
 | POST   | `/api/skus`                                           | Create SKU and ensure its Inventory row              |
 | PUT    | `/api/skus/:sku`                                      | Update master data and Inventory identity fields     |
@@ -70,9 +72,12 @@ Google OAuth callback persistence failures return `GOOGLE_TOKEN_STORAGE_FAILED` 
 
 ### SKU request
 
+Create requests require `model` from the selected `oem` in Model Master. SKU updates can assign a model only within the existing OEM. The token-gated mobile SKU form reads model choices from its status endpoint.
+
 ```json
 {
   "oem": "Bajaj",
+  "model": "Pulsar",
   "itemDescription": "Cork Sheet 50mm",
   "quantityPerCarton": 100,
   "unit": "pcs",
