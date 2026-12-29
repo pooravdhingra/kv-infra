@@ -95,7 +95,11 @@ describe("PublicLinkService", () => {
         get: async () => order(),
         list: async () => [],
       },
-      { create: async () => sku, list: async () => [sku] },
+      {
+        create: async () => sku,
+        list: async () => [sku],
+        listModels: async () => [],
+      },
       config,
     );
 
@@ -124,7 +128,11 @@ describe("PublicLinkService", () => {
         get: async () => order(),
         list: async () => [],
       },
-      { create: async () => sku, list: async () => [sku] },
+      {
+        create: async () => sku,
+        list: async () => [sku],
+        listModels: async () => [],
+      },
       config,
     );
     const created = await service.createClientOrderLink({
@@ -170,7 +178,11 @@ describe("PublicLinkService", () => {
         get: async () => order("COMPLETED"),
         list: async () => [order("COMPLETED")],
       },
-      { create: async () => sku, list: async () => [sku] },
+      {
+        create: async () => sku,
+        list: async () => [sku],
+        listModels: async () => [],
+      },
       config,
     );
     const [record] = await service.listClientOrderLinks();
@@ -197,6 +209,7 @@ describe("PublicLinkService", () => {
           return sku;
         },
         list: async () => [sku],
+        listModels: async () => [],
       },
       config,
     );

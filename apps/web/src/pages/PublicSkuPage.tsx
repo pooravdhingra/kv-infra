@@ -4,6 +4,7 @@ import {
   skuOems,
   type CreateSkuRequest,
   type SkuOem,
+  type SkuModel,
 } from "@kv-infra/shared";
 
 import {
@@ -11,6 +12,7 @@ import {
   createPublicSku,
   getPublicSkuFormStatus,
 } from "../api/client";
+import { SkuModelSelect } from "../components/SkuModelSelect";
 import { PublicPageShell } from "../components/PublicPageShell";
 
 type NumericField =
@@ -27,6 +29,8 @@ const numericFields = [
 export const PublicSkuPage = ({ token }: { token: string }) => {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [oem, setOem] = useState<SkuOem>("Bajaj");
+  const [model, setModel] = useState("");
+  const [models, setModels] = useState<SkuModel[]>([]);
   const [itemDescription, setItemDescription] = useState("");
   const [unit, setUnit] = useState<(typeof skuCreationUnits)[number]>("pcs");
   const [numbers, setNumbers] = useState<Record<NumericField, number | "">>({
@@ -41,7 +45,10 @@ export const PublicSkuPage = ({ token }: { token: string }) => {
 
   useEffect(() => {
     void getPublicSkuFormStatus(token)
-      .then(() => setEnabled(true))
+      .then(({ models }) => {
+        setModels(models);
+        setEnabled(true);
+      })
       .catch((error) => {
         setEnabled(false);
         setMessage(apiErrorMessage(error));
@@ -55,6 +62,7 @@ export const PublicSkuPage = ({ token }: { token: string }) => {
     try {
       const input: CreateSkuRequest = {
         oem,
+        model,
         itemDescription,
         unit,
         quantityPerCarton: numbers.quantityPerCarton || 0,
@@ -103,21 +111,30 @@ export const PublicSkuPage = ({ token }: { token: string }) => {
       <div className="public-card public-sku-card">
         <h1>Add a new SKU</h1>
         <p className="lead">
-          OEM and item description are required. Packing values can be added
-          later.
+          OEM, model, and item description are required. Packing values can be
+          added later.
         </p>
         <form className="sku-form public-sku-form" onSubmit={submit}>
           <label>
             OEM
             <select
               value={oem}
-              onChange={(event) => setOem(event.target.value as SkuOem)}
+              onChange={(event) => {
+                setOem(event.target.value as SkuOem);
+                setModel("");
+              }}
             >
               {skuOems.map((option) => (
                 <option key={option}>{option}</option>
               ))}
             </select>
           </label>
+          <SkuModelSelect
+            oem={oem}
+            value={model}
+            models={models}
+            onChange={setModel}
+          />
           <label>
             Item description
             <input

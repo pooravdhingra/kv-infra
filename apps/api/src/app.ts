@@ -150,6 +150,7 @@ export const createApp = () => {
     createGoogleRouter(oauth, sheets, async () => {
       await Promise.all([
         skuRepository.listSkus(),
+        skuService.listModels(),
         clientOrderLinkRepository.list(),
         orderService.list(),
       ]);

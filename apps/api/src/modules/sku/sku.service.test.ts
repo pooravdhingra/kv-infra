@@ -1,4 +1,4 @@
-import type { Sku } from "@kv-infra/shared";
+import type { Sku, SkuModel } from "@kv-infra/shared";
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -25,6 +25,16 @@ const { sku: _sampleSkuCode, ...sampleDetails } = sampleSku;
 class FakeSkuRepository implements SkuRepository {
   skus: SkuRecord[] = [];
   inventory: InventoryRecord[] = [];
+  models: SkuModel[] = [
+    { oem: "Bajaj", model: "Pulsar" },
+    { oem: "TVS", model: "Apache" },
+  ];
+  async listModels() {
+    return this.models;
+  }
+  async appendModel(entry: SkuModel) {
+    this.models.push(entry);
+  }
 
   async listSkus() {
     return this.skus;
@@ -83,6 +93,7 @@ describe("SkuService", () => {
     const result = await new SkuService(repository).create({
       ...sampleDetails,
       oem: "Bajaj",
+      model: "Pulsar",
     });
 
     expect(result.sku).toBe("KV-B0001");
@@ -95,11 +106,14 @@ describe("SkuService", () => {
     const repository = new FakeSkuRepository();
     const result = await new SkuService(repository).create({
       oem: "TVS",
+      model: "Apache",
       itemDescription: "New sample item",
     });
 
     expect(result).toEqual({
       sku: "KV-T0001",
+      oem: "TVS",
+      model: "Apache",
       itemDescription: "NEW SAMPLE ITEM",
       quantityPerCarton: 0,
       unit: "pcs",
@@ -122,11 +136,41 @@ describe("SkuService", () => {
     const result = await new SkuService(repository).create({
       ...sampleDetails,
       oem: "Bajaj",
+      model: "Pulsar",
     });
 
     expect(result.sku).toBe("KV-B10000");
     expect(repository.skus).toHaveLength(5);
     expect(repository.inventory).toHaveLength(1);
+  });
+
+  it("rejects duplicate models and validates the OEM on create and edit", async () => {
+    const service = new SkuService(new FakeSkuRepository());
+    await expect(
+      service.addModel({ oem: "Bajaj", model: " pulsar " }),
+    ).rejects.toMatchObject({ code: "SKU_MODEL_EXISTS" });
+    await expect(
+      service.addModel({ oem: "TVS", model: "Pulsar" }),
+    ).resolves.toEqual({ oem: "TVS", model: "Pulsar" });
+    await expect(
+      service.create({
+        oem: "Bajaj",
+        model: "Apache",
+        itemDescription: "Test",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_SKU_MODEL" });
+    const sku = await service.create({
+      oem: "Bajaj",
+      model: "pulsar",
+      itemDescription: "Test",
+    });
+    expect(sku.model).toBe("Pulsar");
+    await expect(
+      service.update(sku.sku, { ...sampleDetails, model: "Apache" }),
+    ).rejects.toMatchObject({ code: "INVALID_SKU_MODEL" });
+    await expect(service.update(sku.sku, sampleDetails)).resolves.toMatchObject(
+      { model: "Pulsar" },
+    );
   });
 
   it("continues beyond six digits without wrapping", () => {

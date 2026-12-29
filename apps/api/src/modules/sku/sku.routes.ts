@@ -9,6 +9,13 @@ export const createSkuRouter = (service: SkuService) => {
     response.json({ data: await service.list() });
   });
 
+  router.get("/models", async (_request, response) => {
+    response.json({ data: await service.listModels() });
+  });
+  router.post("/models", async (request, response) => {
+    response.status(201).json({ data: await service.addModel(request.body) });
+  });
+
   router.get("/:sku", async (request, response) => {
     response.json({ data: await service.get(String(request.params.sku)) });
   });

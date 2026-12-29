@@ -30,6 +30,7 @@ const envSchema = z.object({
   GOOGLE_TOKEN_FILE: z.string().default(".secrets/google-oauth.json"),
   MASTER_SPREADSHEET_ID: z.string().default(""),
   ORDERS_SPREADSHEET_ID: z.string().default(""),
+  MODEL_MASTER_SHEET_NAME: z.string().default("MODEL MASTER"),
   PACKING_MASTER_SHEET_NAME: z.string().default("PACKING MASTER LIST"),
   SUPPLIER_MASTER_SHEET_NAME: z.string().default("SUPPLIER MASTER LIST"),
   INVENTORY_SHEET_NAME: z.string().default("INVENTORY"),

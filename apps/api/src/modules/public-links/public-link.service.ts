@@ -29,6 +29,7 @@ type PublicOrderService = {
 };
 
 type PublicSkuService = {
+  listModels: import("../sku/sku.service.js").SkuService["listModels"];
   create(input: unknown): Promise<unknown>;
   list(): Promise<unknown[]>;
 };
@@ -183,9 +184,9 @@ export class PublicLinkService {
     return submission;
   }
 
-  publicSkuFormStatus(token: string) {
+  async publicSkuFormStatus(token: string) {
     this.assertSkuToken(token);
-    return { enabled: true as const };
+    return { enabled: true as const, models: await this.skus.listModels() };
   }
 
   async createPublicSku(token: string, input: unknown) {

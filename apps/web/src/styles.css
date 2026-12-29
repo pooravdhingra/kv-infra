@@ -2174,3 +2174,31 @@ blockquote {
 .supplier-register-title {
   margin-top: 24px;
 }
+
+.sku-model-manager {
+  margin-bottom: 20px;
+  padding: 20px;
+  border: 1px solid #dfded4;
+  border-radius: 16px;
+  background: #fffdf8;
+}
+
+.sku-model-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.sku-model-list li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e7eee3;
+}
+
+.sku-model-meta {
+  display: block;
+  margin-top: 4px;
+  color: #565f54;
+}

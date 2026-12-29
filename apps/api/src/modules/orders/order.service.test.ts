@@ -151,14 +151,8 @@ class FakeOrderRepository implements OrderRepository {
   }
 }
 
-const skuRepository: SkuRepository = {
+const skuRepository: Pick<SkuRepository, "listSkus"> = {
   listSkus: async () => [{ ...sku, rowNumber: 2 }],
-  listInventory: async () => [],
-  appendSku: async () => undefined,
-  appendInventory: async () => undefined,
-  updateSku: async () => undefined,
-  updateInventoryIdentity: async () => undefined,
-  archiveSku: async () => undefined,
 };
 
 const inventoryService = { list: async () => [inventory] };
