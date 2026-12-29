@@ -26,7 +26,7 @@ One row per customer-specific capability link. The sheet contains human-readable
 
 `SKU`, `ITEM DESCRIPTION`, `NAME`, `NUMBER`, `PRIORITY SCALE`
 
-Multiple rows per SKU are allowed. Lower priority-scale value is offered first.
+Multiple rows per SKU are allowed. Lower priority-scale value is offered first. Supplier Master writes require an active Packing Master SKU and derive its item description from that row. New numbers are stored as normalized international digits and are unique per SKU. Edit resolves the original SKU and phone against the current sheet. No row number is exposed as a durable identifier. Writes invalidate the Sheets cache so subsequent workflow reads see the change.
 
 ## Order tabs
 

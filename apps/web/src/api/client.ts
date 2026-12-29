@@ -20,6 +20,9 @@ import {
   type SkuModel,
   skuResponseSchema,
   supplierListResponseSchema,
+  supplierResponseSchema,
+  type WriteSupplier,
+  type EditSupplier,
   allocationListResponseSchema,
   allocationResponseSchema,
   supplierRequestListResponseSchema,
@@ -330,6 +333,19 @@ export const listSuppliers = (sku: string) => {
   supplierRequests.set(key, request);
   return request;
 };
+
+export const listSupplierMaster = async () =>
+  supplierListResponseSchema.parse((await api.get("/suppliers/master")).data)
+    .data;
+
+export const addSupplier = async (input: WriteSupplier) =>
+  supplierResponseSchema.parse(
+    (await api.post("/suppliers/master", input)).data,
+  ).data;
+
+export const editSupplier = async (input: EditSupplier) =>
+  supplierResponseSchema.parse((await api.put("/suppliers/master", input)).data)
+    .data;
 
 export const listAllSuppliers = async () =>
   supplierListResponseSchema.parse((await api.get("/suppliers")).data).data;

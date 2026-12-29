@@ -121,6 +121,9 @@ export const SupplierRequestsPage = () => {
         <div>
           <h1>Supplier requests</h1>
         </div>
+        <a className="secondary-button" href="/supplier-requests/master">
+          Supplier Master
+        </a>
       </div>
       {message && <div className="notice">{message}</div>}
       <section

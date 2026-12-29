@@ -104,6 +104,7 @@ export const createApp = () => {
   );
   const supplierService = new SupplierService(
     new GoogleSheetsSupplierRepository(sheets),
+    skuService,
   );
   const supplierRequestRepository = new GoogleSheetsSupplierRequestRepository(
     sheets,
