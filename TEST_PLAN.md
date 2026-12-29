@@ -37,7 +37,7 @@ For documentation/formatting changes also run `npm run format:check`. `npm audit
 - Receipt logging, unpacked inventory transition, and yearly IDs.
 - Packing start/finish, reconciliation, linked assignment capped to need, excess availability, and append-only unlink snapshots.
 - Allocation creation and compensating cancellation, including stale order-cell recovery.
-- Supplier priority/cache behavior and deduplicated all-suppliers fallback.
+- Supplier Master active-SKU validation, normalized phone uniqueness, stale-edit rejection, immediate priority updates, and deduplicated receiving fallback.
 - Grouped drafts, operator send recording, reminder timing, duplicate prevention, and linked receipt closure.
 - WhatsApp Web draft URL encoding and recipient formatting.
 - Dashboard prioritization of failures, follow-ups, packing, incomplete SKUs, and order actions.

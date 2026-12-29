@@ -185,6 +185,10 @@ Start rejects quantities above unpacked stock, but a linked session may take mor
 
 Cancellation uses the append-only allocation ledger as its active-state source. A stale lower `RESERVED QTY` value does not block cancellation; the order row is reduced only to zero while Inventory releases the ledger allocation. New cross-spreadsheet allocation writes include compensating order updates when the master-sheet commit fails.
 
+### Supplier Master
+
+`GET /api/suppliers/master` lists active SKU assignments. `POST /api/suppliers/master` adds an assignment with `sku`, `name`, `number`, and positive integer `priority`. `PUT /api/suppliers/master` edits an assignment for the same SKU and also requires `originalNumber`. Unknown or archived SKUs, duplicate normalized numbers for the SKU, and stale or ambiguous originals are rejected. Saved assignments apply to new drafts. Previously saved drafts preserve their contact snapshot.
+
 ### Supplier request
 
 Creation saves drafts. It accepts `orderId`, `orderLineId`, a configured `supplierNumber`, a quantity within the shortfall, optional `messageBody`, `followUpEnabled`, and notes.

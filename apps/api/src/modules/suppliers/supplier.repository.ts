@@ -21,8 +21,12 @@ const spreadsheetId = () => {
   return env.MASTER_SPREADSHEET_ID;
 };
 
+export type SupplierRecord = Supplier & { rowNumber: number };
+
 export interface SupplierRepository {
-  list(): Promise<Supplier[]>;
+  list(): Promise<SupplierRecord[]>;
+  append(supplier: Supplier): Promise<void>;
+  update(rowNumber: number, supplier: Supplier): Promise<void>;
 }
 
 export class GoogleSheetsSupplierRepository implements SupplierRepository {
@@ -55,7 +59,33 @@ export class GoogleSheetsSupplierRepository implements SupplierRepository {
           `Supplier Master row ${index + 2} does not match the contract`,
           parsed.error.flatten(),
         );
-      return [parsed.data];
+      return [{ ...parsed.data, rowNumber: index + 2 }];
     });
   }
+  append(supplier: Supplier) {
+    return this.sheets.appendRow(
+      spreadsheetId(),
+      env.SUPPLIER_MASTER_SHEET_NAME,
+      supplierCells(supplier),
+      "RAW",
+    );
+  }
+
+  update(rowNumber: number, supplier: Supplier) {
+    return this.sheets.updateRow(
+      spreadsheetId(),
+      env.SUPPLIER_MASTER_SHEET_NAME,
+      rowNumber,
+      supplierCells(supplier),
+      "RAW",
+    );
+  }
 }
+
+const supplierCells = ({
+  sku,
+  itemDescription,
+  name,
+  number,
+  priority,
+}: Supplier) => [sku, itemDescription, name, number, priority];

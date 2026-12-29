@@ -2202,3 +2202,36 @@ blockquote {
   margin-top: 4px;
   color: #565f54;
 }
+
+.supplier-master-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 350px);
+  gap: 20px;
+  align-items: start;
+}
+.supplier-master-form {
+  padding: 20px;
+  border: 1px solid #dfded4;
+  border-radius: 16px;
+  background: #fffdf8;
+}
+.supplier-master-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.supplier-master-table th,
+.supplier-master-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e3e0d8;
+}
+.supplier-master-table small {
+  display: block;
+  margin-top: 4px;
+}
+@media (max-width: 850px) {
+  .supplier-master-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
