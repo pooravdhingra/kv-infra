@@ -105,7 +105,7 @@ export const getSuggestedAction = (input: {
   reservedQuantity: number;
   availableQuantity: number;
   unpackedQuantity: number;
-  supplierRequestStatus: "SENT" | "CONFIRMED" | "RECEIVED" | null;
+  supplierRequestStatus: "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED" | null;
 }) => {
   const remainingQuantity = round(
     Math.max(input.requiredQuantity - input.reservedQuantity, 0),

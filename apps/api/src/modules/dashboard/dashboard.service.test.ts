@@ -75,8 +75,9 @@ describe("DashboardService", () => {
             records: [
               {
                 requestId: "REQ-2026-0001",
-                status: "SEND FAILED",
-                autoFollowUpEnabled: true,
+                status: "DRAFT",
+                orderId: "ORD-2026-0002",
+                followUpEnabled: true,
                 nextFollowUpAt: "2020-01-01T00:00:00.000Z",
               },
             ],
@@ -121,7 +122,7 @@ describe("DashboardService", () => {
       activePackingSessions: 1,
       unpackedSkus: 1,
       dueFollowUps: 1,
-      sendFailures: 1,
+      unsentRequests: 1,
     });
     expect(dashboard.actions.slice(0, 3).map((action) => action.id)).toEqual([
       "send-failures",

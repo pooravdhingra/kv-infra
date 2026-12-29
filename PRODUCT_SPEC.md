@@ -23,9 +23,9 @@ The dashboard is the safe action layer, Google Sheets are the human-readable ver
 7. Start packing, reconcile QA, update missing SKU measurements, return leftovers, and optionally auto-assign linked good stock.
 8. Reserve packed stock, append compensating cancellation events, and ship only a fully reserved order.
 9. Request shortfall stock from prioritized suppliers individually or as approved grouped WhatsApp messages.
-10. Track failed sends, supplier confirmation, receipt, disabled follow-ups, and guarded three-day follow-ups.
+10. Track unsent drafts, operator-confirmed sends, supplier confirmation, receipt, and three-day follow-up reminders.
 11. Create, copy, monitor, and disable single-submit customer order links.
-12. Connect/test/disconnect Google, connect/disconnect WhatsApp, and copy the private mobile SKU link.
+12. Connect/test/disconnect Google, and copy the private mobile SKU link.
 
 ## Application pages
 
@@ -42,7 +42,7 @@ See `HELP.md` for exact routes and the action available on each page.
 5. Receiving remains an explicit alternative while demand remains.
 6. Once every active line is fully reserved, permit shipment completion.
 
-The dashboard ranks failed sends and due follow-ups before active packing, incomplete SKU metadata, ready-to-ship orders, supplier shortfalls, packing needs, and stock ready to reserve.
+The dashboard ranks unsent drafts and due follow-ups before active packing, incomplete SKU metadata, ready-to-ship orders, supplier shortfalls, packing needs, and stock ready to reserve.
 
 ## Measurement and identity rules
 

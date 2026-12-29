@@ -21,8 +21,6 @@ import {
   allocationResponseSchema,
   supplierRequestListResponseSchema,
   supplierRequestResponseSchema,
-  whatsappQrSchema,
-  whatsappStatusSchema,
   clientOrderLinkListResponseSchema,
   clientOrderLinkResponseSchema,
   publicOrderStateSchema,
@@ -348,7 +346,6 @@ export const createBulkSupplierRequests = async (
     (
       await api.post("/supplier-requests/bulk", input, {
         headers: { "Idempotency-Key": crypto.randomUUID() },
-        timeout: 0,
       })
     ).data,
   ).data;
@@ -376,29 +373,15 @@ export const markSupplierRequestReceived = (requestId: string, notes = "") =>
 export const disableSupplierFollowUps = (requestId: string, notes = "") =>
   updateSupplierRequest(requestId, "disable-followups", notes);
 
-export const sendSupplierFollowUp = (requestId: string) =>
-  updateSupplierRequest(requestId, "send-followup");
-
-export const retrySupplierRequest = (requestId: string) =>
-  updateSupplierRequest(requestId, "retry");
-
-export const sendDueSupplierFollowUps = async () =>
-  supplierRequestListResponseSchema.parse(
-    (await api.post("/supplier-requests/send-due-followups")).data,
-  ).data;
-
-export const getWhatsAppStatus = async () =>
-  whatsappStatusSchema.parse((await api.get("/whatsapp/status")).data).data;
-
-export const connectWhatsApp = async () =>
-  whatsappStatusSchema.parse((await api.post("/whatsapp/connect")).data).data;
-
-export const disconnectWhatsApp = async () =>
-  whatsappStatusSchema.parse((await api.post("/whatsapp/disconnect")).data)
-    .data;
-
-export const getWhatsAppQr = async () =>
-  whatsappQrSchema.parse((await api.get("/whatsapp/qr")).data).data.qr;
+export const recordSupplierMessage = async (
+  requestId: string,
+  input: import("@kv-infra/shared").RecordSupplierMessage,
+) => {
+  await api.post(
+    `/supplier-requests/${encodeURIComponent(requestId)}/record-message`,
+    input,
+  );
+};
 
 const recentReceiptRequests = new Map<
   number,

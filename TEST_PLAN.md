@@ -38,8 +38,8 @@ For documentation/formatting changes also run `npm run format:check`. `npm audit
 - Packing start/finish, reconciliation, linked assignment capped to need, excess availability, and append-only unlink snapshots.
 - Allocation creation and compensating cancellation, including stale order-cell recovery.
 - Supplier priority/cache behavior and deduplicated all-suppliers fallback.
-- Individual and grouped supplier requests, approved wording, same-supplier combination, per-line request rows, randomized inter-supplier delay, and unlink behavior.
-- WhatsApp number normalization, outbound-only inbound handling, success/failure audit logging, safe credential reset, disconnect, and invalid storage errors.
+- Grouped drafts, operator send recording, reminder timing, duplicate prevention, and linked receipt closure.
+- WhatsApp Web draft URL encoding and recipient formatting.
 - Dashboard prioritization of failures, follow-ups, packing, incomplete SKUs, and order actions.
 - Signed client links, single submission, restricted summary, shipment takedown, and private SKU-token validation.
 
@@ -61,10 +61,10 @@ The automated suites use repositories/fakes; they do not contact Google or Whats
 7. Start/finish packing with good, defective, short, and left-unpacked quantities; inspect Inventory and both QA events.
 8. Reserve/cancel stock and verify positive plus compensating Allocation rows and synchronized order state.
 9. Ship a fully reserved test order and verify completed browsing, Inventory consumption, and public-link takedown.
-10. Link a non-production WhatsApp account, send only to a controlled number, retry a failure, and verify Supplier Requests plus WhatsApp Log.
+10. Open a draft for a controlled number in WhatsApp Web, confirm prefilling, and verify that only Mark sent updates Supplier Requests.
 11. Create a customer link, submit once in a private browser, confirm repeat submission is read-only, then disable another link.
 12. Open the mobile SKU link and confirm a wrong token is rejected and a correct token creates through the same SKU rules.
-13. Restart the API and confirm Google/WhatsApp credentials persist where expected. Remember that in-memory idempotency guards do not persist across restarts.
+13. Restart the API and confirm Google credentials persist where expected. Remember that in-memory idempotency guards do not persist across restarts.
 
 ## Test data policy
 

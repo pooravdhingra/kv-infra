@@ -18,7 +18,7 @@ type RequestDraft = {
   supplierNumber: string;
   quantity: number;
   messageBody: string;
-  autoFollowUpEnabled: boolean;
+  followUpEnabled: boolean;
   notes: string;
   approved: boolean;
   sent: boolean;
@@ -70,7 +70,7 @@ export const GroupSupplierRequestsPage = () => {
             supplierNumber: suppliers[index]?.[0]?.number ?? "",
             quantity: line.shortfallQuantity,
             messageBody: messageFor(line, line.shortfallQuantity),
-            autoFollowUpEnabled: true,
+            followUpEnabled: true,
             notes: "",
             approved: false,
             sent: false,
@@ -96,7 +96,7 @@ export const GroupSupplierRequestsPage = () => {
       ),
     );
 
-  const sendAll = async () => {
+  const saveDrafts = async () => {
     setSaving(true);
     setMessage("");
     try {
@@ -109,7 +109,7 @@ export const GroupSupplierRequestsPage = () => {
             supplierNumber: draft.supplierNumber,
             quantity: draft.quantity,
             messageBody: draft.messageBody,
-            autoFollowUpEnabled: draft.autoFollowUpEnabled,
+            followUpEnabled: draft.followUpEnabled,
             notes: draft.notes,
           })),
       });
@@ -157,9 +157,9 @@ export const GroupSupplierRequestsPage = () => {
           className="primary-button"
           aria-busy={saving}
           disabled={saving || !readyToSend}
-          onClick={() => void sendAll()}
+          onClick={() => void saveDrafts()}
         >
-          {saving ? "Sending approved requests…" : "Send all approved"}
+          {saving ? "Saving approved drafts…" : "Save approved drafts"}
         </button>
       </div>
       <div className="notice">
@@ -262,16 +262,16 @@ export const GroupSupplierRequestsPage = () => {
                 <label className="check-label">
                   <input
                     type="checkbox"
-                    checked={draft.autoFollowUpEnabled}
+                    checked={draft.followUpEnabled}
                     disabled={saving || draft.sent}
                     onChange={(event) =>
                       updateDraft(index, {
-                        autoFollowUpEnabled: event.target.checked,
+                        followUpEnabled: event.target.checked,
                         approved: false,
                       })
                     }
                   />
-                  Send follow-ups every three days until received
+                  Show a reminder three days after each recorded send
                 </label>
                 <label>
                   Internal notes

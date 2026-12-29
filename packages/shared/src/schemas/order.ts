@@ -90,7 +90,9 @@ export const orderLineSchema = z.object({
   remainingQuantity: z.number().nonnegative(),
   shortfallQuantity: z.number().nonnegative(),
   stockStatus: z.enum(orderStockStatuses),
-  supplierRequestStatus: z.enum(["SENT", "CONFIRMED", "RECEIVED"]).nullable(),
+  supplierRequestStatus: z
+    .enum(["DRAFT", "SENT", "CONFIRMED", "RECEIVED"])
+    .nullable(),
   suggestedAction: z.enum(orderActions),
   alternativeActions: z.array(z.enum(orderActions)),
 });

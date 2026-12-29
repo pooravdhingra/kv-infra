@@ -71,9 +71,9 @@ export const DashboardPage = () => {
               <small>{dashboard.summary.unpackedSkus} SKUs unpacked</small>
             </a>
             <a href="/supplier-requests">
-              <span>Send failures</span>
-              <strong>{dashboard.summary.sendFailures}</strong>
-              <small>WhatsApp requests</small>
+              <span>Unsent requests</span>
+              <strong>{dashboard.summary.unsentRequests}</strong>
+              <small>Supplier request lines</small>
             </a>
           </section>
 

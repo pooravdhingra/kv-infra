@@ -8,9 +8,9 @@ Version `0.11.0` is a working operator CRM over the company’s Google Sheets an
 - SKU master with OEM-specific IDs, provisional items, editing, archive, and a permanent private mobile form.
 - Inventory, receiving, packing/QA, manual corrections, reservations, cancellation, and shipment completion.
 - Orders with calculated cartons/quantity/weight/CBM, direct-quantity provisional lines, stock suggestions, later corrections, and append-only line removal.
-- Supplier requests over outbound-only WhatsApp, grouped supplier messages, retryable failures, and guarded three-day follow-ups.
+- Manual WhatsApp Web drafts, grouped supplier requests, and three-day follow-up reminders.
 - Signed customer-specific order links that accept one submission and then show a restricted order summary.
-- Google OAuth, strict Sheet header checks, encrypted token storage, persisted WhatsApp credentials, staging support, and a single-service Railway image.
+- Google OAuth, strict Sheet header checks, encrypted token storage, staging support, and a single-service Railway image.
 
 For a quick reintroduction and a concise guide to every page, read [`HELP.md`](./HELP.md). Product rules live in [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md), API behavior in [`API_CONTRACT.md`](./API_CONTRACT.md), and exact workbook columns in [`SHEETS_CONTRACT.md`](./SHEETS_CONTRACT.md).
 
@@ -31,7 +31,7 @@ npm run dev
 
 Set at least the Operator and Owner credentials plus a 32-character `SESSION_SECRET` in the ignored `.env`. Open `http://localhost:5173`; the API runs at `http://localhost:4000` and exposes `GET /api/health` without authentication.
 
-The UI shell can start before integrations are connected. To perform business writes, prepare the workbooks and connect Google from Settings by following [`ENVIRONMENT_SETUP.md`](./ENVIRONMENT_SETUP.md). Connect WhatsApp from the same page when ready to send supplier messages.
+The UI shell can start before integrations are connected. To perform business writes, prepare the workbooks and connect Google from Settings by following [`ENVIRONMENT_SETUP.md`](./ENVIRONMENT_SETUP.md). Open supplier drafts in WhatsApp Web from Supplier Requests.
 
 ## Commands
 
@@ -48,12 +48,12 @@ npm audit            # dependency audit
 
 ```text
 apps/web        React 19 + Vite operator and public capability pages
-apps/api        Express 5 API, services, Sheets repositories, and Baileys adapter
+apps/api        Express 5 API, services, Sheets repositories, and manual supplier workflows
 packages/shared Zod contracts, constants, types, calculations, and message templates
 docs            fixture policy and UI-reference notes
 ```
 
-In development, Vite proxies `/api` to Express. In production, Express serves the built SPA and API from one container. All durable business records live in Google Sheets; only encrypted Google OAuth data and WhatsApp linked-device credentials live on the local filesystem or Railway volume.
+In development, Vite proxies `/api` to Express. In production, Express serves the built SPA and API from one container. All durable business records live in Google Sheets; encrypted Google OAuth data lives on the local filesystem or Railway volume.
 
 ## Documentation map
 
@@ -67,7 +67,7 @@ In development, Vite proxies `/api` to Express. In production, Express serves th
 | [`SHEETS_CONTRACT.md`](./SHEETS_CONTRACT.md)       | Exact tabs, headers, formulas, and write safety               |
 | [`API_CONTRACT.md`](./API_CONTRACT.md)             | Routes and request semantics                                  |
 | [`TEST_PLAN.md`](./TEST_PLAN.md)                   | Current automated coverage and manual smoke checks            |
-| [`ENVIRONMENT_SETUP.md`](./ENVIRONMENT_SETUP.md)   | Local secrets, Google Cloud, Sheets, and WhatsApp setup       |
+| [`ENVIRONMENT_SETUP.md`](./ENVIRONMENT_SETUP.md)   | Local secrets, Google Cloud, and Sheets setup                 |
 | [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md) | Production deployment and recovery                            |
 | [`RAILWAY_STAGING.md`](./RAILWAY_STAGING.md)       | Isolated staging environment and promotion flow               |
 

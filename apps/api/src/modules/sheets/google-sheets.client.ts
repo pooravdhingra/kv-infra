@@ -7,7 +7,6 @@ import {
   RECEIVING_LOG_HEADERS,
   SUPPLIER_MASTER_HEADERS,
   SUPPLIER_REQUEST_HEADERS,
-  WHATSAPP_LOG_HEADERS,
 } from "@kv-infra/shared";
 
 import { env } from "../../config/env.js";
@@ -487,7 +486,6 @@ export class GoogleSheetsClient {
       [env.QA_LOG_SHEET_NAME, QA_LOG_HEADERS],
       [env.ORDER_ALLOCATIONS_SHEET_NAME, ORDER_ALLOCATION_HEADERS],
       [env.SUPPLIER_REQUESTS_SHEET_NAME, SUPPLIER_REQUEST_HEADERS],
-      [env.WHATSAPP_LOG_SHEET_NAME, WHATSAPP_LOG_HEADERS],
       [env.CLIENT_ORDER_LINKS_SHEET_NAME, CLIENT_ORDER_LINK_HEADERS],
     ] as const;
     const requiredRows = await this.readMultipleRows(

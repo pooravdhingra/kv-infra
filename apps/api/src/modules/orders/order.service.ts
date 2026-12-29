@@ -712,7 +712,7 @@ export class OrderService {
   async setSupplierRequestStatus(
     orderId: string,
     orderLineId: string,
-    supplierRequestStatus: "SENT" | "CONFIRMED" | "RECEIVED",
+    supplierRequestStatus: "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED",
   ) {
     const located = await this.locateLine(orderId, orderLineId);
     await this.repository.updateLineState(
@@ -866,9 +866,11 @@ export class OrderService {
             reservedByLine?.get(allocationKey(orderId, orderLineId)) ??
             numeric(row[17], "RESERVED QTY"),
           supplierRequestStatus: (
-            ["SENT", "CONFIRMED", "RECEIVED"] as const
-          ).includes(text(row[19]) as "SENT" | "CONFIRMED" | "RECEIVED")
-            ? (text(row[19]) as "SENT" | "CONFIRMED" | "RECEIVED")
+            ["DRAFT", "SENT", "CONFIRMED", "RECEIVED"] as const
+          ).includes(
+            text(row[19]) as "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED",
+          )
+            ? (text(row[19]) as "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED")
             : null,
         },
         inventory.get(sku),

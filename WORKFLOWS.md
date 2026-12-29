@@ -4,7 +4,7 @@ These are the implemented `0.11.0` workflows. The shorter page-by-page operator 
 
 ## Operator dashboard
 
-Load one prioritized queue from current orders, supplier requests, packing sessions, SKU metadata, and recent receipts. Show failed WhatsApp sends and due follow-ups first, followed by in-packing work, incomplete SKU packing values, ready-to-ship orders, unrequested supplier shortfalls, packing needs, and stock ready to reserve. Each incomplete-SKU action links directly to that SKU's editor. Keep current pending orders and recent operational activity directly browsable. This is an action summary, not an analytics or forecasting layer.
+Load one prioritized queue from current orders, supplier requests, packing sessions, SKU metadata, and recent receipts. Show unsent supplier drafts and due follow-ups first, followed by in-packing work, incomplete SKU packing values, ready-to-ship orders, unrequested supplier shortfalls, packing needs, and stock ready to reserve. Each incomplete-SKU action links directly to that SKU's editor. Keep current pending orders and recent operational activity directly browsable. This is an action summary, not an analytics or forecasting layer.
 
 ## Create SKU
 
@@ -50,35 +50,13 @@ Assignment requires packed available stock. Append an allocation and increase `T
 
 Direct reservation is available on order detail and cannot exceed either packed available stock or the exact line's remaining quantity. Cancellation requires an operator reason and appends a negative allocation event whose notes identify the original allocation.
 
-For orders with multiple supplier shortfalls, offer a grouped review page. Preselect each SKU's highest-priority configured supplier and generate one editable message per eligible line. Require an explicit approval checkbox on every message before enabling **Send all approved**. After submission, group items by the operator-approved supplier number, combine same-supplier items into one numbered WhatsApp message, keep one request row per line, and wait a random 5–55 seconds between distinct supplier messages.
+For multiple shortfalls, review each line and save grouped drafts for the selected contacts.
 
 The allocation ledger is authoritative for active reserved quantity. Order reads calculate `RESERVED QTY` from its positive and compensating negative events, and a stock-check repairs stale order cells. If a historical cross-spreadsheet write left `RESERVED QTY` stale, cancellation releases the active ledger quantity from Inventory. New allocation flows update the order first and compensate it if the master-sheet batch fails.
 
 ## Supplier request and follow-up
 
-Create a request for the current shortfall, select a supplier by priority, send the initial message, and append `WHATSAPP LOG`. A request is due when auto-follow-up is enabled, its status is not received, and current time reaches `NEXT FOLLOW-UP AT`. Each successful message schedules the next for three days later. Automated retries must not send twice on the same calendar day.
-
-Initial message template:
-
-```text
-Hello Bhaiya, how are you? Please note new order:
-
-1. FLANGE BIG COMPACT - 1000 PCS
-
-Kab tak bhijva sakte ho?
-```
-
-Follow-up template:
-
-```text
-Hello Bhaiya, ye items pending hain:
-
-1. abc - 1000 pcs
-
-kab tak bhijvaoge?
-```
-
-The initial message is editable before send. Follow-ups use the fixed approved wording. Failed attempts are append-logged and remain available for retry. An explicitly linked receipt may optionally send a delivery confirmation; its send result never controls whether physically received stock is recorded.
+Save individual or grouped supplier drafts and review the queue. Open each draft in WhatsApp Web, send it there, and select **Mark sent** to start a three-day reminder. A linked receipt can close the request and queue a manual delivery-confirmation draft.
 
 ## Client order and mobile SKU links
 

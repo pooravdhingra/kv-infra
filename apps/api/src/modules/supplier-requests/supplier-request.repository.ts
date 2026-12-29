@@ -44,9 +44,13 @@ export type SupplierRequestRecord = {
   supplierPriority: number;
   lastMessageAt: string | null;
   nextFollowUpAt: string | null;
-  status: "SENT" | "SEND FAILED" | "CONFIRMED" | "RECEIVED" | "UNLINKED";
-  autoFollowUpEnabled: boolean;
+  status: "SENT" | "DRAFT" | "CONFIRMED" | "RECEIVED" | "UNLINKED";
+  followUpEnabled: boolean;
   notes: string;
+  messageGroupId: string;
+  messageBody: string;
+  followUpNumber: number;
+  deliveryConfirmationPending: boolean;
 };
 
 export const supplierRequestValues = (record: SupplierRequestRecord) => [
@@ -64,8 +68,12 @@ export const supplierRequestValues = (record: SupplierRequestRecord) => [
   record.lastMessageAt ?? "",
   record.nextFollowUpAt ?? "",
   record.status,
-  record.autoFollowUpEnabled ? "TRUE" : "FALSE",
+  record.followUpEnabled ? "TRUE" : "FALSE",
   record.notes,
+  record.messageGroupId,
+  record.messageBody,
+  record.followUpNumber,
+  record.deliveryConfirmationPending ? "TRUE" : "FALSE",
 ];
 
 export interface SupplierRequestRepository {
@@ -73,8 +81,7 @@ export interface SupplierRequestRepository {
     records: SupplierRequestRecord[];
     nextRowNumber: number;
   }>;
-  append(record: SupplierRequestRecord): Promise<void>;
-  appendMany(records: SupplierRequestRecord[]): Promise<void>;
+  writeMany(records: SupplierRequestRecord[]): Promise<void>;
   update(record: SupplierRequestRecord): Promise<void>;
 }
 
@@ -91,13 +98,7 @@ export class GoogleSheetsSupplierRequestRepository implements SupplierRequestRep
       SUPPLIER_REQUEST_HEADERS,
       env.SUPPLIER_REQUESTS_SHEET_NAME,
     );
-    const statuses = [
-      "SENT",
-      "SEND FAILED",
-      "CONFIRMED",
-      "RECEIVED",
-      "UNLINKED",
-    ];
+    const statuses = ["SENT", "DRAFT", "CONFIRMED", "RECEIVED", "UNLINKED"];
     return {
       records: rows.slice(1).flatMap((row, index) => {
         if (!row[0]) return [];
@@ -126,8 +127,12 @@ export class GoogleSheetsSupplierRequestRepository implements SupplierRequestRep
             lastMessageAt: text(row[11]) || null,
             nextFollowUpAt: text(row[12]) || null,
             status: status as SupplierRequestRecord["status"],
-            autoFollowUpEnabled: text(row[14]).toUpperCase() === "TRUE",
+            followUpEnabled: text(row[14]).toUpperCase() === "TRUE",
             notes: text(row[15]),
+            messageGroupId: text(row[16]),
+            messageBody: text(row[17]),
+            followUpNumber: numeric(row[18], "FOLLOW-UP COUNT", rowNumber),
+            deliveryConfirmationPending: text(row[19]).toUpperCase() === "TRUE",
           },
         ];
       }),
@@ -135,15 +140,7 @@ export class GoogleSheetsSupplierRequestRepository implements SupplierRequestRep
     };
   }
 
-  async append(record: SupplierRequestRecord) {
-    await this.sheets.appendRow(
-      spreadsheetId(),
-      env.SUPPLIER_REQUESTS_SHEET_NAME,
-      supplierRequestValues(record),
-    );
-  }
-
-  async appendMany(records: SupplierRequestRecord[]) {
+  async writeMany(records: SupplierRequestRecord[]) {
     await this.sheets.batchUpdateRanges(
       spreadsheetId(),
       records.map((record) => ({

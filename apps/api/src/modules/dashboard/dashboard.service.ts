@@ -54,16 +54,19 @@ export class DashboardService {
       (session) => session.status === "IN PACKING",
     );
     const activeRequests = requests.records.filter(
-      (request) => request.status !== "RECEIVED",
+      (request) =>
+        request.status !== "RECEIVED" &&
+        request.status !== "UNLINKED" &&
+        pendingOrders.some((order) => order.orderId === request.orderId),
     );
     const dueFollowUps = activeRequests.filter(
       (request) =>
-        request.autoFollowUpEnabled &&
+        request.followUpEnabled &&
         request.nextFollowUpAt &&
         new Date(request.nextFollowUpAt) <= new Date(),
     );
-    const sendFailures = activeRequests.filter(
-      (request) => request.status === "SEND FAILED",
+    const unsentRequests = activeRequests.filter(
+      (request) => request.status === "DRAFT",
     );
     const supplierLines = pendingOrders.flatMap((order) =>
       order.items.flatMap((line) =>
@@ -75,10 +78,10 @@ export class DashboardService {
     );
 
     const actions: DashboardAction[] = [];
-    if (sendFailures.length > 0)
+    if (unsentRequests.length > 0)
       actions.push({
         id: "send-failures",
-        title: `Retry ${sendFailures.length} failed WhatsApp ${sendFailures.length === 1 ? "request" : "requests"}`,
+        title: `Review ${unsentRequests.length} unsent supplier request lines`,
         detail: "Supplier messages are waiting for operator attention.",
         href: "/supplier-requests",
         tone: "URGENT",
@@ -226,7 +229,7 @@ export class DashboardService {
         activePackingSessions: activePacking.length,
         unpackedSkus: packing.unpackedInventory.length,
         dueFollowUps: dueFollowUps.length,
-        sendFailures: sendFailures.length,
+        unsentRequests: unsentRequests.length,
       },
       actions: actions.slice(0, 10),
       orders: pendingOrders
