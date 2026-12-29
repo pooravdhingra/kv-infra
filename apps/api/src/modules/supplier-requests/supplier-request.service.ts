@@ -1,8 +1,7 @@
 import {
   bulkCreateSupplierRequestsSchema,
-  combineInitialOrderMessages,
-  createSupplierRequestSchema,
-  followUpMessage,
+  recordSupplierMessageSchema,
+  normalizeContact,
   initialOrderMessage,
   supplierRequestSchema,
   updateSupplierRequestNotesSchema,
@@ -13,28 +12,12 @@ import { env } from "../../config/env.js";
 import { AppError } from "../../lib/app-error.js";
 import type { OrderService } from "../orders/order.service.js";
 import type { SupplierService } from "../suppliers/supplier.service.js";
-import type { WhatsAppLogRepository } from "../whatsapp/whatsapp.repository.js";
-import type { WhatsAppService } from "../whatsapp/whatsapp.service.js";
 import type {
   SupplierRequestRecord,
   SupplierRequestRepository,
 } from "./supplier-request.repository.js";
 
 const requestPattern = /^REQ-(\d{4})-(\d{4,})$/;
-
-export const bulkMessageDelayMs = (randomValue: number) =>
-  5_000 + Math.floor(Math.min(Math.max(randomValue, 0), 0.999999) * 50_001);
-
-type BulkSendTiming = {
-  random: () => number;
-  sleep: (milliseconds: number) => Promise<void>;
-};
-
-const defaultBulkSendTiming: BulkSendTiming = {
-  random: Math.random,
-  sleep: (milliseconds) =>
-    new Promise((resolve) => setTimeout(resolve, milliseconds)),
-};
 
 export const nextSupplierRequestId = (year: number, ids: string[]) => {
   const highest = ids.reduce((max, id) => {
@@ -52,20 +35,21 @@ const plusThreeDays = (iso: string) => {
   return date.toISOString();
 };
 
-const localDay = (iso: string) => {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: env.OPERATOR_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(iso));
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return `${value("year")}-${value("month")}-${value("day")}`;
-};
+const isDue = (record: SupplierRequestRecord, now: string) =>
+  (record.status === "SENT" || record.status === "CONFIRMED") &&
+  record.followUpEnabled &&
+  record.nextFollowUpAt !== null &&
+  Date.parse(record.nextFollowUpAt) <= Date.parse(now);
 
 export class SupplierRequestService {
-  private readonly completed = new Map<string, SupplierRequest>();
+  private mutationQueue: Promise<unknown> = Promise.resolve();
+
+  private serialize<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.mutationQueue.then(operation);
+    this.mutationQueue = result.catch(() => {});
+    return result;
+  }
+
   private readonly completedBulk = new Map<string, SupplierRequest[]>();
 
   constructor(
@@ -75,18 +59,14 @@ export class SupplierRequestService {
       "list" | "setSupplierRequestStatus"
     >,
     private readonly suppliers: Pick<SupplierService, "forSku">,
-    private readonly whatsapp: WhatsAppService,
-    private readonly whatsappLog: WhatsAppLogRepository,
-    private readonly bulkSendTiming: BulkSendTiming = defaultBulkSendTiming,
+    private readonly now = () => new Date(),
   ) {}
 
   private async hydrate(
     records: SupplierRequestRecord[],
   ): Promise<SupplierRequest[]> {
-    const [orders, followUps] = await Promise.all([
-      this.orders.list(),
-      this.whatsappLog.followUpCounts(),
-    ]);
+    const orders = await this.orders.list();
+    const now = this.now().toISOString();
     const orderMap = new Map(orders.map((order) => [order.orderId, order]));
     return records.map((record) => {
       const line = orderMap
@@ -100,8 +80,11 @@ export class SupplierRequestService {
         );
       return supplierRequestSchema.parse({
         ...record,
+        orderPending: orderMap.get(record.orderId)?.status === "PENDING",
         unit: line.unit,
-        followUpNumber: followUps.get(record.requestId) ?? 0,
+        followUpDue:
+          orderMap.get(record.orderId)?.status !== "COMPLETED" &&
+          isDue(record, now),
       });
     });
   }
@@ -115,7 +98,11 @@ export class SupplierRequestService {
     ).sort((left, right) => right.requestId.localeCompare(left.requestId));
   }
 
-  async unlinkForLine(orderId: string, orderLineId: string) {
+  unlinkForLine(orderId: string, orderLineId: string) {
+    return this.serialize(() => this.unlinkRequests(orderId, orderLineId));
+  }
+
+  private async unlinkRequests(orderId: string, orderLineId: string) {
     const records = (await this.repository.snapshot()).records.filter(
       (record) =>
         record.orderId === orderId &&
@@ -126,7 +113,7 @@ export class SupplierRequestService {
       await this.repository.update({
         ...record,
         status: "UNLINKED",
-        autoFollowUpEnabled: false,
+        followUpEnabled: false,
         nextFollowUpAt: null,
         notes: [
           record.notes,
@@ -145,115 +132,14 @@ export class SupplierRequestService {
   }
 
   async create(input: unknown, idempotencyKey?: string) {
-    if (idempotencyKey && this.completed.has(idempotencyKey))
-      return this.completed.get(idempotencyKey)!;
-    const request = createSupplierRequestSchema.parse(input);
-    const order = (await this.orders.list()).find(
-      (item) => item.orderId === request.orderId,
-    );
-    if (!order)
-      throw new AppError(
-        404,
-        "ORDER_NOT_FOUND",
-        `Order ${request.orderId} was not found`,
-      );
-    const line = order.items.find(
-      (item) => item.orderLineId === request.orderLineId,
-    );
-    if (!line)
-      throw new AppError(
-        404,
-        "ORDER_LINE_NOT_FOUND",
-        `Order line ${request.orderLineId} was not found`,
-      );
-    if (
-      line.shortfallQuantity <= 0 ||
-      request.quantity > line.shortfallQuantity
-    )
-      throw new AppError(
-        409,
-        "INVALID_SUPPLIER_REQUEST",
-        "Requested quantity exceeds the current supplier shortfall",
-      );
-    const supplier = (await this.suppliers.forSku(line.sku)).find(
-      (item) => item.number === request.supplierNumber,
-    );
-    if (!supplier)
-      throw new AppError(
-        409,
-        "INVALID_SUPPLIER",
-        "Choose a supplier configured for this SKU",
-      );
-    const snapshot = await this.repository.snapshot();
-    const active = snapshot.records.find(
-      (item) =>
-        item.orderLineId === line.orderLineId && item.status !== "RECEIVED",
-    );
-    if (active)
-      throw new AppError(
-        409,
-        "SUPPLIER_REQUEST_EXISTS",
-        `${active.requestId} is already active for this order line`,
-      );
-    const requestId = nextSupplierRequestId(
-      new Date().getFullYear(),
-      snapshot.records.map((item) => item.requestId),
-    );
-    const body =
-      request.messageBody ??
-      initialOrderMessage([
-        {
-          itemDescription: line.itemDescription,
-          quantity: request.quantity,
-          unit: line.unit,
-        },
-      ]);
-    const sent = await this.whatsapp.send(
-      { supplierNumber: supplier.number, messageBody: body },
-      {
-        requestId,
-        orderId: order.orderId,
-        sku: line.sku,
-        supplierName: supplier.name,
-        messageType: "INITIAL ORDER",
-      },
-    );
-    const record: SupplierRequestRecord = {
-      rowNumber: snapshot.nextRowNumber,
-      requestId,
-      orderId: order.orderId,
-      orderLineId: line.orderLineId,
-      sku: line.sku,
-      itemDescription: line.itemDescription,
-      requiredQuantity: line.totalQuantity,
-      availableQuantity: line.availableQuantity,
-      shortfallQuantity: request.quantity,
-      selectedSupplier: supplier.name,
-      supplierNumber: supplier.number,
-      supplierPriority: supplier.priority,
-      lastMessageAt: sent.sentAt,
-      nextFollowUpAt: sent.sentAt ? plusThreeDays(sent.sentAt) : null,
-      status: sent.errorMessage ? "SEND FAILED" : "SENT",
-      autoFollowUpEnabled: request.autoFollowUpEnabled && !sent.errorMessage,
-      notes: [request.notes, sent.errorMessage].filter(Boolean).join("\n"),
-    };
-    await this.repository.append(record);
-    if (!sent.errorMessage)
-      await this.orders.setSupplierRequestStatus(
-        order.orderId,
-        line.orderLineId,
-        "SENT",
-      );
-    const result = supplierRequestSchema.parse({
-      ...record,
-      unit: line.unit,
-      followUpNumber: 0,
-    });
-    if (idempotencyKey) this.completed.set(idempotencyKey, result);
-    return result;
+    return (await this.createBulk({ requests: [input] }, idempotencyKey))[0]!;
   }
 
-  async createBulk(input: unknown, idempotencyKey?: string) {
+  createBulk(input: unknown, idempotencyKey?: string) {
+    return this.serialize(() => this.createDrafts(input, idempotencyKey));
+  }
+
+  private async createDrafts(input: unknown, idempotencyKey?: string) {
     if (idempotencyKey && this.completedBulk.has(idempotencyKey))
       return this.completedBulk.get(idempotencyKey)!;
     const batch = bulkCreateSupplierRequestsSchema.parse(input);
@@ -307,15 +193,25 @@ export class SupplierRequestService {
         const supplier = (await this.suppliers.forSku(line.sku)).find(
           (item) => item.number === request.supplierNumber,
         );
-        if (!supplier)
+        if (
+          !supplier ||
+          !/^[1-9]\d{6,14}$/.test(
+            normalizeContact(
+              supplier.number,
+              env.WHATSAPP_DEFAULT_COUNTRY_CODE,
+            ),
+          )
+        )
           throw new AppError(
             409,
             "INVALID_SUPPLIER",
-            `Choose a supplier configured for ${line.sku}`,
+            `Choose a supplier with a valid phone number for ${line.sku}`,
           );
         const active = snapshot.records.find(
           (item) =>
-            item.orderLineId === line.orderLineId && item.status !== "RECEIVED",
+            item.orderLineId === line.orderLineId &&
+            item.status !== "RECEIVED" &&
+            item.status !== "UNLINKED",
         );
         if (active)
           throw new AppError(
@@ -324,7 +220,7 @@ export class SupplierRequestService {
             `${active.requestId} is already active for this order line`,
           );
         const requestId = nextSupplierRequestId(
-          new Date().getFullYear(),
+          this.now().getFullYear(),
           allocatedIds,
         );
         allocatedIds.push(requestId);
@@ -334,52 +230,25 @@ export class SupplierRequestService {
 
     const groups = new Map<string, typeof prepared>();
     prepared.forEach((item) => {
-      const group = groups.get(item.supplier.number) ?? [];
+      const group =
+        groups.get(
+          normalizeContact(
+            item.supplier.number,
+            env.WHATSAPP_DEFAULT_COUNTRY_CODE,
+          ),
+        ) ?? [];
       group.push(item);
-      groups.set(item.supplier.number, group);
+      groups.set(
+        normalizeContact(
+          item.supplier.number,
+          env.WHATSAPP_DEFAULT_COUNTRY_CODE,
+        ),
+        group,
+      );
     });
     const results: SupplierRequest[] = [];
-    let groupIndex = 0;
+    const drafts: SupplierRequestRecord[] = [];
     for (const group of groups.values()) {
-      if (groupIndex > 0)
-        await this.bulkSendTiming.sleep(
-          bulkMessageDelayMs(this.bulkSendTiming.random()),
-        );
-      groupIndex += 1;
-      const messageBody = combineInitialOrderMessages(
-        group.map(({ request, line }) => ({
-          messageBody:
-            request.messageBody ??
-            initialOrderMessage([
-              {
-                itemDescription: line.itemDescription,
-                quantity: request.quantity,
-                unit: line.unit,
-              },
-            ]),
-          item: {
-            itemDescription: line.itemDescription,
-            quantity: request.quantity,
-            unit: line.unit,
-          },
-        })),
-      );
-      const sent = await this.whatsapp.send(
-        {
-          supplierNumber: group[0]!.supplier.number,
-          messageBody,
-        },
-        {
-          requestId: group.map((item) => item.requestId).join(", "),
-          orderId: [...new Set(group.map((item) => item.order.orderId))].join(
-            ", ",
-          ),
-          sku: group.map((item) => item.line.sku).join(", "),
-          supplierName: group[0]!.supplier.name,
-          messageType: "INITIAL ORDER",
-          notes: `Grouped request for ${group.length} order line${group.length === 1 ? "" : "s"}`,
-        },
-      );
       const records = group.map(
         ({ index, requestId, request, order, line, supplier }) => {
           const record: SupplierRequestRecord = {
@@ -393,38 +262,52 @@ export class SupplierRequestService {
             availableQuantity: line.availableQuantity,
             shortfallQuantity: request.quantity,
             selectedSupplier: supplier.name,
-            supplierNumber: supplier.number,
+            supplierNumber: normalizeContact(
+              supplier.number,
+              env.WHATSAPP_DEFAULT_COUNTRY_CODE,
+            ),
             supplierPriority: supplier.priority,
-            lastMessageAt: sent.sentAt,
-            nextFollowUpAt: sent.sentAt ? plusThreeDays(sent.sentAt) : null,
-            status: sent.errorMessage ? "SEND FAILED" : "SENT",
-            autoFollowUpEnabled:
-              request.autoFollowUpEnabled && !sent.errorMessage,
-            notes: [request.notes, sent.errorMessage]
-              .filter(Boolean)
-              .join("\n"),
+            lastMessageAt: null,
+            nextFollowUpAt: null,
+            status: "DRAFT",
+            followUpEnabled: request.followUpEnabled,
+            notes: request.notes,
+            messageGroupId: group[0]!.requestId,
+            messageBody:
+              request.messageBody ??
+              initialOrderMessage([
+                {
+                  itemDescription: line.itemDescription,
+                  quantity: request.quantity,
+                  unit: line.unit,
+                },
+              ]),
+            followUpNumber: 0,
+            deliveryConfirmationPending: false,
           };
           return record;
         },
       );
-      await this.repository.appendMany(records);
-      if (!sent.errorMessage)
-        for (const item of group)
-          await this.orders.setSupplierRequestStatus(
-            item.order.orderId,
-            item.line.orderLineId,
-            "SENT",
-          );
+      drafts.push(...records);
       results.push(
         ...records.map((record, index) =>
           supplierRequestSchema.parse({
             ...record,
             unit: group[index]!.line.unit,
-            followUpNumber: 0,
+            followUpDue: false,
+            orderPending: true,
           }),
         ),
       );
     }
+    await this.repository.writeMany(drafts);
+    if (idempotencyKey) this.completedBulk.set(idempotencyKey, results);
+    for (const draft of drafts)
+      await this.orders.setSupplierRequestStatus(
+        draft.orderId,
+        draft.orderLineId,
+        "DRAFT",
+      );
     results.sort(
       (left, right) =>
         prepared.find((item) => item.requestId === left.requestId)!.index -
@@ -447,11 +330,19 @@ export class SupplierRequestService {
     return record;
   }
 
-  async markConfirmed(requestId: string, input: unknown) {
+  markConfirmed(requestId: string, input: unknown) {
+    return this.serialize(() => this.confirmRequest(requestId, input));
+  }
+
+  private async confirmRequest(requestId: string, input: unknown) {
     const { notes } = updateSupplierRequestNotesSchema.parse(input);
     const record = await this.findRecord(requestId);
-    if (record.status === "RECEIVED" || record.status === "UNLINKED")
-      throw new AppError(409, "REQUEST_RECEIVED", `${requestId} is received`);
+    if (record.status !== "SENT" && record.status !== "CONFIRMED")
+      throw new AppError(
+        409,
+        "REQUEST_RECEIVED",
+        "Record the initial send before confirming a pending request",
+      );
     const updated = {
       ...record,
       status: "CONFIRMED" as const,
@@ -466,13 +357,20 @@ export class SupplierRequestService {
     return (await this.hydrate([updated]))[0]!;
   }
 
-  async markReceived(requestId: string, input: unknown = {}) {
+  private async receiveRequest(
+    requestId: string,
+    input: unknown,
+    delivery = false,
+  ) {
     const { notes } = updateSupplierRequestNotesSchema.parse(input);
     const record = await this.findRecord(requestId);
     const updated = {
       ...record,
       status: "RECEIVED" as const,
-      autoFollowUpEnabled: false,
+      deliveryConfirmationPending:
+        record.deliveryConfirmationPending ||
+        (delivery && record.lastMessageAt !== null),
+      followUpEnabled: false,
       nextFollowUpAt: null,
       notes: [record.notes, notes].filter(Boolean).join("\n"),
     };
@@ -490,42 +388,44 @@ export class SupplierRequestService {
     orderLineId: string,
     sendDeliveryConfirmation = false,
   ) {
+    return this.serialize(() =>
+      this.receiveLine(orderId, orderLineId, sendDeliveryConfirmation),
+    );
+  }
+
+  private async receiveLine(
+    orderId: string,
+    orderLineId: string,
+    prepareDeliveryConfirmation: boolean,
+  ) {
     const active = (await this.repository.snapshot()).records.filter(
       (item) =>
         item.orderId === orderId &&
         item.orderLineId === orderLineId &&
         item.status !== "RECEIVED",
     );
-    for (const record of active) {
-      let confirmationNote = "";
-      if (sendDeliveryConfirmation) {
-        const sent = await this.whatsapp.send(
-          {
-            supplierNumber: record.supplierNumber,
-            messageBody: "Hello Bhaiya, material receive ho gaya. Thank you.",
-          },
-          {
-            requestId: record.requestId,
-            orderId: record.orderId,
-            sku: record.sku,
-            supplierName: record.selectedSupplier,
-            messageType: "DELIVERY CONFIRMATION",
-          },
-        );
-        confirmationNote = sent.errorMessage
-          ? `Delivery confirmation failed: ${sent.errorMessage}`
-          : "Delivery confirmation sent";
-      }
-      await this.markReceived(record.requestId, { notes: confirmationNote });
-    }
+    for (const record of active)
+      await this.receiveRequest(
+        record.requestId,
+        {},
+        prepareDeliveryConfirmation,
+      );
   }
 
-  async disableFollowUps(requestId: string, input: unknown) {
+  markReceived(requestId: string, input: unknown = {}) {
+    return this.serialize(() => this.receiveRequest(requestId, input));
+  }
+
+  disableFollowUps(requestId: string, input: unknown) {
+    return this.serialize(() => this.stopFollowUps(requestId, input));
+  }
+
+  private async stopFollowUps(requestId: string, input: unknown) {
     const { notes } = updateSupplierRequestNotesSchema.parse(input);
     const record = await this.findRecord(requestId);
     const updated = {
       ...record,
-      autoFollowUpEnabled: false,
+      followUpEnabled: false,
       nextFollowUpAt: null,
       notes: [record.notes, notes].filter(Boolean).join("\n"),
     };
@@ -533,147 +433,102 @@ export class SupplierRequestService {
     return (await this.hydrate([updated]))[0]!;
   }
 
-  async sendFollowUp(requestId: string, requireDue = false) {
-    const record = await this.findRecord(requestId);
-    if (
-      record.status === "RECEIVED" ||
-      record.status === "UNLINKED" ||
-      !record.autoFollowUpEnabled
-    )
-      throw new AppError(
-        409,
-        "FOLLOW_UP_DISABLED",
-        "Follow-ups are disabled for this request",
+  recordMessage(requestId: string, input: unknown) {
+    return this.serialize(async () => {
+      const { kind, expectedFollowUpAt, expectedRequestIds } =
+        recordSupplierMessageSchema.parse(input);
+      const { records } = await this.repository.snapshot();
+      const record = records.find((item) => item.requestId === requestId);
+      if (!record || record.status === "UNLINKED")
+        throw new AppError(
+          404,
+          "SUPPLIER_REQUEST_NOT_FOUND",
+          "Request is unavailable",
+        );
+      if (kind === "delivery") {
+        if (record.deliveryConfirmationPending)
+          await this.repository.update({
+            ...record,
+            deliveryConfirmationPending: false,
+          });
+        return;
+      }
+      const now = this.now().toISOString();
+      if (kind === "follow-up") {
+        if (
+          !expectedFollowUpAt ||
+          expectedFollowUpAt !== record.nextFollowUpAt ||
+          !isDue(record, now)
+        )
+          throw new AppError(
+            409,
+            "FOLLOW_UP_NOT_DUE",
+            "Refresh the queue. This follow-up is no longer due.",
+          );
+        const order = (await this.orders.list()).find(
+          (item) => item.orderId === record.orderId,
+        );
+        if (order?.status !== "PENDING")
+          throw new AppError(
+            409,
+            "ORDER_COMPLETED",
+            "This order is no longer pending",
+          );
+        await this.repository.update({
+          ...record,
+          lastMessageAt: now,
+          nextFollowUpAt: plusThreeDays(now),
+          followUpNumber: record.followUpNumber + 1,
+        });
+        return;
+      }
+      const group = records.filter(
+        (item) => item.messageGroupId === record.messageGroupId,
       );
-    const now = new Date().toISOString();
-    if (
-      record.lastMessageAt &&
-      localDay(record.lastMessageAt) === localDay(now)
-    )
-      throw new AppError(
-        409,
-        "FOLLOW_UP_ALREADY_SENT_TODAY",
-        "A message was already sent for this request today",
-      );
-    if (
-      requireDue &&
-      (!record.nextFollowUpAt ||
-        new Date(record.nextFollowUpAt) > new Date(now))
-    )
-      throw new AppError(409, "FOLLOW_UP_NOT_DUE", "Follow-up is not due yet");
-    const hydrated = (await this.hydrate([record]))[0]!;
-    const followUpNumber = hydrated.followUpNumber + 1;
-    const sent = await this.whatsapp.send(
-      {
-        supplierNumber: record.supplierNumber,
-        messageBody: followUpMessage([
-          {
-            itemDescription: record.itemDescription,
-            quantity: record.shortfallQuantity,
-            unit: hydrated.unit,
-          },
-        ]),
-      },
-      {
-        requestId: record.requestId,
-        orderId: record.orderId,
-        sku: record.sku,
-        supplierName: record.selectedSupplier,
-        messageType: "FOLLOW-UP",
-        followUpNumber,
-      },
-    );
-    const updated: SupplierRequestRecord = {
-      ...record,
-      ...(sent.sentAt
-        ? {
-            lastMessageAt: sent.sentAt,
-            nextFollowUpAt: plusThreeDays(sent.sentAt),
-            status:
-              record.status === "SEND FAILED"
-                ? ("SENT" as const)
-                : record.status,
-          }
-        : {}),
-      notes: [record.notes, sent.errorMessage].filter(Boolean).join("\n"),
-    };
-    await this.repository.update(updated);
-    return supplierRequestSchema.parse({
-      ...updated,
-      unit: hydrated.unit,
-      followUpNumber: sent.sentAt ? followUpNumber : hydrated.followUpNumber,
+      const drafts = group.filter((item) => item.status === "DRAFT");
+      if (
+        drafts.length &&
+        (!expectedRequestIds ||
+          JSON.stringify(drafts.map((item) => item.requestId).sort()) !==
+            JSON.stringify([...expectedRequestIds].sort()))
+      )
+        throw new AppError(
+          409,
+          "MESSAGE_GROUP_CHANGED",
+          "Refresh the queue and review the remaining draft lines.",
+        );
+      const orders = await this.orders.list();
+      if (
+        drafts.some(
+          (item) =>
+            !orders.some(
+              (order) =>
+                order.orderId === item.orderId && order.status === "PENDING",
+            ),
+        )
+      )
+        throw new AppError(
+          409,
+          "ORDER_COMPLETED",
+          "This order is no longer pending",
+        );
+      if (drafts.length)
+        await this.repository.writeMany(
+          drafts.map((item) => ({
+            ...item,
+            status: "SENT",
+            lastMessageAt: now,
+            nextFollowUpAt: item.followUpEnabled ? plusThreeDays(now) : null,
+          })),
+        );
+      for (const item of group.filter(
+        (item) => item.status === "DRAFT" || item.status === "SENT",
+      ))
+        await this.orders.setSupplierRequestStatus(
+          item.orderId,
+          item.orderLineId,
+          "SENT",
+        );
     });
-  }
-
-  async retryInitial(requestId: string) {
-    const record = await this.findRecord(requestId);
-    if (record.status !== "SEND FAILED")
-      throw new AppError(
-        409,
-        "REQUEST_NOT_FAILED",
-        "Only failed initial requests can be retried",
-      );
-    const hydrated = (await this.hydrate([record]))[0]!;
-    const sent = await this.whatsapp.send(
-      {
-        supplierNumber: record.supplierNumber,
-        messageBody: initialOrderMessage([
-          {
-            itemDescription: record.itemDescription,
-            quantity: record.shortfallQuantity,
-            unit: hydrated.unit,
-          },
-        ]),
-      },
-      {
-        requestId: record.requestId,
-        orderId: record.orderId,
-        sku: record.sku,
-        supplierName: record.selectedSupplier,
-        messageType: "INITIAL ORDER",
-        notes: "Retry after failed send",
-      },
-    );
-    const updated: SupplierRequestRecord = {
-      ...record,
-      ...(sent.sentAt
-        ? {
-            status: "SENT" as const,
-            lastMessageAt: sent.sentAt,
-            nextFollowUpAt: plusThreeDays(sent.sentAt),
-            autoFollowUpEnabled: true,
-          }
-        : {}),
-      notes: [record.notes, sent.errorMessage].filter(Boolean).join("\n"),
-    };
-    await this.repository.update(updated);
-    if (sent.sentAt)
-      await this.orders.setSupplierRequestStatus(
-        record.orderId,
-        record.orderLineId,
-        "SENT",
-      );
-    return supplierRequestSchema.parse({
-      ...updated,
-      unit: hydrated.unit,
-      followUpNumber: hydrated.followUpNumber,
-    });
-  }
-
-  async sendDueFollowUps() {
-    if (!this.whatsapp.status().connected) return [];
-    const now = new Date();
-    const due = (await this.pending()).filter(
-      (request) =>
-        request.autoFollowUpEnabled &&
-        request.nextFollowUpAt &&
-        new Date(request.nextFollowUpAt) <= now &&
-        (!request.lastMessageAt ||
-          localDay(request.lastMessageAt) !== localDay(now.toISOString())),
-    );
-    const sent: SupplierRequest[] = [];
-    for (const request of due)
-      sent.push(await this.sendFollowUp(request.requestId, true));
-    return sent;
   }
 }

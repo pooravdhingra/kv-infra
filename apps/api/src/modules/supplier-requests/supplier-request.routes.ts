@@ -28,9 +28,6 @@ export const createSupplierRequestRouter = (
       ),
     });
   });
-  router.post("/send-due-followups", async (_request, response) => {
-    response.json({ data: await service.sendDueFollowUps() });
-  });
   router.post("/:requestId/mark-confirmed", async (request, response) => {
     response.json({
       data: await service.markConfirmed(
@@ -55,15 +52,9 @@ export const createSupplierRequestRouter = (
       ),
     });
   });
-  router.post("/:requestId/send-followup", async (request, response) => {
-    response.json({
-      data: await service.sendFollowUp(String(request.params.requestId)),
-    });
-  });
-  router.post("/:requestId/retry", async (request, response) => {
-    response.json({
-      data: await service.retryInitial(String(request.params.requestId)),
-    });
+  router.post("/:requestId/record-message", async (request, response) => {
+    await service.recordMessage(String(request.params.requestId), request.body);
+    response.status(204).end();
   });
   return router;
 };

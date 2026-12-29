@@ -1,7 +1,7 @@
 import { useEffect, useState, type PropsWithChildren } from "react";
 import type { AuthRole } from "@kv-infra/shared";
 
-import { getGoogleStatus, getWhatsAppStatus } from "../api/client";
+import { getGoogleStatus } from "../api/client";
 
 const links = [
   ["/", "Home"],
@@ -23,26 +23,12 @@ export const AppShell = ({
   onLogout: () => Promise<void>;
 }>) => {
   const [connected, setConnected] = useState<boolean | null>(null);
-  const [whatsappConnected, setWhatsappConnected] = useState<boolean | null>(
-    null,
-  );
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     void getGoogleStatus()
       .then((status) => setConnected(status.connected))
       .catch(() => setConnected(false));
-    const refreshWhatsApp = () =>
-      void getWhatsAppStatus()
-        .then((status) => setWhatsappConnected(status.connected))
-        .catch(() => setWhatsappConnected(false));
-    refreshWhatsApp();
-    window.addEventListener("kv-whatsapp-status-changed", refreshWhatsApp);
-    const timer = window.setInterval(refreshWhatsApp, 30_000);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("kv-whatsapp-status-changed", refreshWhatsApp);
-    };
   }, []);
 
   return (
@@ -66,17 +52,6 @@ export const AppShell = ({
               : connected
                 ? "Sheets connected"
                 : "Sheets offline"}
-          </a>
-          <a
-            className={`connection ${whatsappConnected ? "is-connected" : ""}`}
-            href="/settings"
-          >
-            <i />{" "}
-            {whatsappConnected === null
-              ? "Checking WhatsApp…"
-              : whatsappConnected
-                ? "WhatsApp connected"
-                : "WhatsApp offline"}
           </a>
           <span className="session-role">
             {role === "OWNER" ? "Owner" : "Operator"}

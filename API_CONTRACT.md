@@ -48,17 +48,10 @@ Append-producing order creation, receiving, packing, allocation/cancellation, an
 | GET    | `/api/supplier-requests/pending`                      | List requests not marked received                    |
 | POST   | `/api/supplier-requests`                              | Validate shortfall, send, and record a request       |
 | POST   | `/api/supplier-requests/bulk`                         | Group approved requests by supplier and send         |
-| POST   | `/api/supplier-requests/:requestId/send-followup`     | Send one guarded follow-up                           |
-| POST   | `/api/supplier-requests/send-due-followups`           | Send all currently due follow-ups                    |
+| POST   | `/api/supplier-requests/:requestId/record-message`    | Record operator-confirmed send. Returns 204.         |
 | POST   | `/api/supplier-requests/:requestId/mark-confirmed`    | Mark supplier confirmation                           |
 | POST   | `/api/supplier-requests/:requestId/mark-received`     | Stop follow-ups and mark received                    |
 | POST   | `/api/supplier-requests/:requestId/disable-followups` | Disable automatic follow-ups                         |
-| POST   | `/api/supplier-requests/:requestId/retry`             | Retry a failed initial send                          |
-| GET    | `/api/whatsapp/status`                                | Read Baileys connection state                        |
-| POST   | `/api/whatsapp/connect`                               | Start or restore the WhatsApp connection             |
-| POST   | `/api/whatsapp/disconnect`                            | Log out and remove the saved linked-device session   |
-| GET    | `/api/whatsapp/qr`                                    | Return the current pairing QR payload                |
-| POST   | `/api/whatsapp/send`                                  | Send and append-log a direct text message            |
 | GET    | `/api/client-order-links`                             | List customer-specific public order links            |
 | POST   | `/api/client-order-links`                             | Create a signed single-submit order link             |
 | POST   | `/api/client-order-links/:id/disable`                 | Take down a public order link                        |
@@ -75,8 +68,6 @@ Except for health, the three auth endpoints, and the four `/api/public/*` capabi
 Authenticated operators create links with `{ "customerName": "ABC Traders" }`. The link fixes and uppercases that customer identity. While open, its public endpoint returns the active SKU catalogue needed by the order editor. Submission accepts only `orderNotes` and the normal order `items`; the server supplies customer and operator-local date. After the first successful submission, GET and repeat POST requests return a restricted packing-list-style summary rather than creating another order. Internal stock, supplier, allocation, and Google Sheet fields are never exposed. Shipment or explicit disablement makes the public URL unavailable.
 
 Google OAuth callback persistence failures return `GOOGLE_TOKEN_STORAGE_FAILED` with a safe filesystem code and configuration guidance. Local development uses `.secrets/google-oauth.json`; Railway uses `/data/google-oauth.json` on the attached persistent volume.
-
-WhatsApp connection setup failures caused by an invalid credential path return `WHATSAPP_AUTH_STORAGE_FAILED` with safe configuration guidance. Disconnecting logs out the linked device and deletes only a validated, dedicated Baileys credential directory; reset failures return `WHATSAPP_AUTH_RESET_FAILED`. Local development uses `.secrets/baileys-auth`; Railway uses `/data/baileys-auth` on the attached persistent volume.
 
 ### SKU request
 
@@ -153,7 +144,7 @@ Orders expose `status` as `PENDING` or `COMPLETED` and a nullable `completedAt`.
 
 Order fields are optional but must be supplied together and match an open line for the same SKU. General receipts never change order/request state. A linked receipt updates the exact order row; supplier state changes only when the boolean is explicitly selected.
 
-Delivery confirmation is opt-in and is valid only when the linked request is explicitly marked received. Receiving and follow-up cancellation still complete if the WhatsApp confirmation fails; the failed attempt remains visible in `WHATSAPP LOG`.
+Delivery confirmation is opt-in and queues a manual draft when a sent request is explicitly marked received.
 
 The receiving UI accepts suppliers only from `SUPPLIER MASTER LIST`. Supplier rows are cached for 60 seconds. Open-order lookup runs only after a complete SKU selection; all order tabs are fetched through one Sheets batch-read request rather than one request per tab.
 
@@ -192,9 +183,11 @@ Cancellation uses the append-only allocation ledger as its active-state source. 
 
 ### Supplier request
 
-Creation accepts `orderId`, `orderLineId`, a Supplier Master `supplierNumber`, a quantity no greater than current shortfall, editable `messageBody`, `autoFollowUpEnabled`, and notes. Every WhatsApp attempt is append-logged, including failures. Local ten-digit supplier numbers are normalized with `WHATSAPP_DEFAULT_COUNTRY_CODE`, and recipient existence is checked with WhatsApp before a send is logged as successful. Successful messages schedule the next follow-up exactly three days later; a request cannot send twice on the same operator-local calendar day.
+Creation saves drafts. It accepts `orderId`, `orderLineId`, a configured `supplierNumber`, a quantity within the shortfall, optional `messageBody`, `followUpEnabled`, and notes.
 
 The grouped review UI submits approved drafts to `/api/supplier-requests/bulk`. Each draft retains independent supplier, quantity, editable message, follow-up, and notes fields; no request is submitted until the operator explicitly approves every displayed draft. The API validates the whole batch before sending, groups drafts by the selected supplier number, combines each supplier's items into one numbered message, and retains one Supplier Requests row per order line. Distinct supplier messages are sent sequentially with a randomized 5–55 second gap.
+
+Record-message accepts `kind` of `initial`, `follow-up`, or `delivery`. Initial recording requires the reviewed group’s `expectedRequestIds`. Follow-up recording requires `expectedFollowUpAt` from the due draft. The endpoint only writes workflow state.
 
 ## Google Sheets retry behavior
 

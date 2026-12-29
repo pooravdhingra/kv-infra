@@ -38,10 +38,6 @@ import { AllocationService } from "./modules/allocations/allocation.service.js";
 import { createSupplierRequestRouter } from "./modules/supplier-requests/supplier-request.routes.js";
 import { GoogleSheetsSupplierRequestRepository } from "./modules/supplier-requests/supplier-request.repository.js";
 import { SupplierRequestService } from "./modules/supplier-requests/supplier-request.service.js";
-import { BaileysWhatsAppAdapter } from "./modules/whatsapp/whatsapp.adapter.js";
-import { createWhatsAppRouter } from "./modules/whatsapp/whatsapp.routes.js";
-import { GoogleSheetsWhatsAppLogRepository } from "./modules/whatsapp/whatsapp.repository.js";
-import { WhatsAppService } from "./modules/whatsapp/whatsapp.service.js";
 import { createDashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 import { DashboardService } from "./modules/dashboard/dashboard.service.js";
 import {
@@ -109,12 +105,6 @@ export const createApp = () => {
   const supplierService = new SupplierService(
     new GoogleSheetsSupplierRepository(sheets),
   );
-  const whatsappLogRepository = new GoogleSheetsWhatsAppLogRepository(sheets);
-  const whatsappAdapter = new BaileysWhatsAppAdapter();
-  const whatsappService = new WhatsAppService(
-    whatsappAdapter,
-    whatsappLogRepository,
-  );
   const supplierRequestRepository = new GoogleSheetsSupplierRequestRepository(
     sheets,
   );
@@ -122,8 +112,6 @@ export const createApp = () => {
     supplierRequestRepository,
     orderService,
     supplierService,
-    whatsappService,
-    whatsappLogRepository,
   );
   const receivingService = new ReceivingService(
     new GoogleSheetsReceivingRepository(sheets),
@@ -189,23 +177,6 @@ export const createApp = () => {
     `${API_PREFIX}/supplier-requests`,
     createSupplierRequestRouter(supplierRequestService),
   );
-  app.use(`${API_PREFIX}/whatsapp`, createWhatsAppRouter(whatsappService));
-
-  if (env.NODE_ENV !== "test" && env.AUTO_FOLLOWUPS_ENABLED) {
-    if (whatsappAdapter.hasSavedSession())
-      void whatsappService.connect().catch(() => {});
-    const initialCheck = setTimeout(
-      () => void supplierRequestService.sendDueFollowUps().catch(() => {}),
-      30_000,
-    );
-    initialCheck.unref();
-    const timer = setInterval(
-      () => void supplierRequestService.sendDueFollowUps().catch(() => {}),
-      env.FOLLOW_UP_POLL_MINUTES * 60_000,
-    );
-    timer.unref();
-  }
-
   app.use(API_PREFIX, (_request, response) => {
     const body: ApiError = {
       error: { code: "NOT_FOUND", message: "Route not found" },

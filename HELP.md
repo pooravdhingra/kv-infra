@@ -4,7 +4,7 @@ This is the concise setup and operator guide for version `0.11.0`.
 
 ## What the app does
 
-The app is a guarded workflow layer over two Google Sheets workbooks. It manages SKUs, orders, inventory, receiving, packing/QA, stock reservation, supplier WhatsApp requests, follow-ups, and shipment completion. Sheets remain readable and authoritative for audit; WhatsApp is outbound-only.
+The app is a guarded workflow layer over two Google Sheets workbooks. It manages SKUs, orders, inventory, receiving, packing/QA, stock reservation, supplier WhatsApp requests, follow-ups, and shipment completion. Sheets remain readable and authoritative for audit; operators send supplier drafts in WhatsApp Web.
 
 The normal stock path is:
 
@@ -28,7 +28,7 @@ Available stock is packed total minus assigned stock. Unpacked and in-packing st
 3. Set Operator/Owner passwords and generate three different secrets with `openssl rand -hex 32` for `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, and `PUBLIC_SKU_FORM_TOKEN`.
 4. Create the master and orders workbooks with the exact tabs/headers in `ENVIRONMENT_SETUP.md`, enable the Google Sheets API, and fill the Google/Sheet variables in `.env`.
 5. Run `npm run dev`, open `http://localhost:5173`, and sign in.
-6. Open **Settings**: connect Google, run **Test Sheets connection**, then optionally connect WhatsApp by scanning the QR.
+6. Open **Settings**: connect Google, run **Test Sheets connection**.
 7. Before real use, run `npm run typecheck`, `npm test`, and `npm run build`.
 
 The UI can load without Google, but business data and mutations require a valid Sheets connection. WhatsApp is required only for sending supplier messages. Full setup details are in `ENVIRONMENT_SETUP.md`; Railway instructions are in `RAILWAY_DEPLOYMENT.md` and `RAILWAY_STAGING.md`.
@@ -50,10 +50,10 @@ The UI can load without Google, but business data and mutations require a valid 
 | **Finish packing** `/packing/:id/finish`                | QA reconciliation and optional missing SKU measurement editor                                        | Enter full cartons, defects, shortage, and leftovers; finish only when every taken unit is accounted for                                                              |
 | **Inventory** `/inventory`                              | Searchable stock buckets and locations for every active SKU                                          | Open an SKU’s inventory detail                                                                                                                                        |
 | **Inventory detail** `/inventory/:sku`                  | Packed/available/unpacked/in-packing/defective totals                                                | Apply signed audited deltas or change location; a reason is required                                                                                                  |
-| **Suppliers** `/supplier-requests`                      | All requests and send/follow-up state                                                                | Send due follow-ups, retry a failed send, mark confirmed/received, disable follow-ups, or send one follow-up                                                          |
-| **New supplier request** `/supplier-requests/new`       | One order-line shortfall and priority-sorted suppliers                                               | Edit and send one initial WhatsApp message                                                                                                                            |
-| **Review supplier requests** `/supplier-requests/group` | All eligible shortfalls for one order                                                                | Choose suppliers/quantities, edit each draft, approve every draft, then group and send by supplier number                                                             |
-| **Settings** `/settings`                                | Google, WhatsApp, and private mobile SKU-link status                                                 | Connect/test/reconnect/disconnect Google; QR-connect/disconnect WhatsApp; copy the mobile SKU link                                                                    |
+| **Suppliers** `/supplier-requests`                      | All requests and send/follow-up state                                                                | Review drafts and due reminders, open WhatsApp Web, mark sent, confirm or receive                                                                                     |
+| **New supplier request** `/supplier-requests/new`       | One order-line shortfall and priority-sorted suppliers                                               | Edit and save one initial message draft                                                                                                                               |
+| **Review supplier requests** `/supplier-requests/group` | All eligible shortfalls for one order                                                                | Choose suppliers/quantities, edit each draft, approve every draft, then save grouped drafts by supplier number                                                        |
+| **Settings** `/settings`                                | Google and private mobile SKU-link status                                                            | Connect/test/reconnect/disconnect Google; copy the mobile SKU link                                                                                                    |
 | **Customer order** `/order/:token`                      | Public SKU catalogue and order form, then a restricted summary                                       | Submit once; no inventory, supplier, allocation, or Sheet internals are exposed                                                                                       |
 | **Mobile SKU form** `/add-sku/:token`                   | Private minimal SKU form                                                                             | Create a provisional or measured SKU without workspace access                                                                                                         |
 
@@ -65,7 +65,7 @@ Unknown authenticated routes show a simple not-found page.
 2. Create or accept an order, then open its detail page and refresh stock.
 3. Reserve packed stock where available.
 4. For unpacked stock, start and finish packing; linked good stock auto-assigns only up to the line’s remaining need.
-5. For shortages, send an individual request or use **Request all shortfalls**.
+5. For shortages, prepare an individual request or use **Request all shortfalls**.
 6. Receive deliveries. Link the exact order line only when the receipt belongs to it, and explicitly choose whether to stop its supplier follow-up.
 7. Complete packing/QA, reserve any balance, and ship only after every active line is fully reserved.
 
@@ -75,5 +75,4 @@ Unknown authenticated routes show a simple not-found page.
 - Do not delete business rows in Sheets. Use the app’s archive, cancel, disable, receive, and ship actions.
 - A manual Inventory edit is a signed delta, not a replacement total.
 - Treat customer order URLs and the mobile SKU URL as secrets.
-- Disabling automated follow-ups in `.env` stops the scheduler; manual request actions remain available.
 - Disconnecting WhatsApp removes its saved linked-device session and requires a new QR scan.

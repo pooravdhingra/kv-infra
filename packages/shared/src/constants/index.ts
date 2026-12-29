@@ -3,6 +3,7 @@ export const APP_NAME = "KV Infra CRM";
 export const API_PREFIX = "/api";
 
 export const SUPPLIER_REQUEST_STATUSES = [
+  "DRAFT",
   "SENT",
   "CONFIRMED",
   "RECEIVED",
@@ -151,21 +152,10 @@ export const SUPPLIER_REQUEST_HEADERS = [
   "LAST MESSAGE AT",
   "NEXT FOLLOW-UP AT",
   "STATUS",
-  "AUTO FOLLOW-UP ENABLED",
+  "FOLLOW-UP ENABLED",
   "NOTES",
-] as const;
-
-export const WHATSAPP_LOG_HEADERS = [
-  "MESSAGE ID",
-  "REQUEST ID",
-  "ORDER ID",
-  "SKU",
-  "SUPPLIER NAME",
-  "SUPPLIER NUMBER",
-  "MESSAGE TYPE",
+  "MESSAGE GROUP ID",
   "MESSAGE BODY",
-  "SENT AT",
-  "ERROR MESSAGE",
-  "FOLLOW-UP NUMBER",
-  "NOTES",
+  "FOLLOW-UP COUNT",
+  "DELIVERY CONFIRMATION PENDING",
 ] as const;

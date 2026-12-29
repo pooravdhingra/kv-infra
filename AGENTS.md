@@ -2,7 +2,7 @@
 
 ## Project
 
-KV Infra Operations OS is a bloat-free CRM for an import/trading business. The current application is version `0.11.0`: a React/Vite operator UI, an Express API, shared Zod schemas and pure business rules, Google Sheets persistence, and an outbound-only Baileys WhatsApp adapter.
+KV Infra Operations OS is a bloat-free CRM for an import/trading business. The current application is version `0.11.0`: a React/Vite operator UI, an Express API, shared Zod schemas and pure business rules, Google Sheets persistence, and operator-sent WhatsApp Web drafts.
 
 Google Sheets remain the human-readable verification layer. The app is the guarded action layer; it must not obscure or replace the workbooks.
 
@@ -14,8 +14,8 @@ Google Sheets remain the human-readable verification layer. The app is the guard
 - Inventory totals, audited manual adjustments, receiving, packing/QA, and warehouse locations.
 - Order creation, provisional direct-quantity lines, stock checks, edits, audit-removal of lines, reservations, cancellation, and shipment completion.
 - Signed customer-specific single-submit order links with restricted read-only summaries.
-- Supplier selection, individual and grouped WhatsApp requests, failed-send retry, confirmation/receipt states, and guarded three-day follow-ups.
-- Google OAuth/Sheets connection testing, encrypted local token storage, persisted WhatsApp credentials, and single-container Railway deployment.
+- Supplier selection, individual and grouped WhatsApp requests, manual send recording, confirmation/receipt states, and three-day reminders.
+- Google OAuth/Sheets connection testing, encrypted local token storage, and single-container Railway deployment.
 
 Do not expand this into a general client portal, analytics suite, shipping-document system, sticker printer, predictive ordering tool, packing hierarchy, or container optimizer unless the requested change explicitly changes scope.
 
@@ -32,7 +32,7 @@ Do not expand this into a general client portal, analytics suite, shipping-docum
 - Business logs are append-only. Never delete business rows; use statuses, compensating events, or notes. SKU deletion is the sole exception and archives Packing Master and Inventory identities with a `DELETED-` prefix.
 - Removing an order line marks it `CANCELLED` and detaches related allocations, supplier requests, and packing links without deleting their history.
 - Receiving stops a supplier follow-up only when explicitly linked to the exact request/order line and selected by the operator.
-- Do not send a duplicate automated follow-up on the same operator-local calendar day.
+- Only operators send messages in WhatsApp Web. The app records explicit confirmations and prevents duplicate follow-up records.
 - Public order links are customer-bound, single-submit capabilities; public responses must never expose inventory, suppliers, allocations, or sheet internals.
 
 ## Sheet contracts
@@ -48,7 +48,7 @@ Read `SHEETS_CONTRACT.md` before changing sheet integration. Tab names, column o
 - Keep mutations idempotent where practical. Current idempotency caches are process-local and are not a durable queue.
 - Do not hardcode spreadsheet IDs; read them from validated environment variables.
 - Never log or commit passwords, OAuth tokens, encryption keys, public-link secrets, customer data, supplier phone numbers, or WhatsApp session files.
-- Keep Google Sheets and WhatsApp behind adapters/repositories so either integration can be replaced.
+- Keep Google Sheets behind adapters/repositories.
 - Preserve readable Sheets formulas and stable business IDs; never use row numbers as durable identity.
 
 ## Useful entry points

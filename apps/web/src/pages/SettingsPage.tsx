@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import type {
   GoogleConnectionTestResponse,
   GoogleStatusResponse,
-  WhatsAppStatus,
 } from "@kv-infra/shared";
 
 import {
@@ -12,10 +10,6 @@ import {
   getGoogleAuthUrl,
   getGoogleStatus,
   testGoogleConnection,
-  connectWhatsApp,
-  disconnectWhatsApp,
-  getWhatsAppQr,
-  getWhatsAppStatus,
   getPublicTools,
 } from "../api/client";
 
@@ -30,14 +24,6 @@ export const SettingsPage = () => {
     "connect" | "test" | "disconnect" | ""
   >("");
   const busy = Boolean(busyAction);
-  const [whatsappStatus, setWhatsAppStatus] = useState<WhatsAppStatus | null>(
-    null,
-  );
-  const [whatsappConnecting, setWhatsAppConnecting] = useState(false);
-  const [whatsappDisconnecting, setWhatsAppDisconnecting] = useState(false);
-  const [qr, setQr] = useState<string | null>(null);
-  const [qrImage, setQrImage] = useState("");
-  const [whatsappMessage, setWhatsAppMessage] = useState("");
   const [publicSkuFormUrl, setPublicSkuFormUrl] = useState<string | null>(null);
   const [publicToolMessage, setPublicToolMessage] = useState("");
 
@@ -45,9 +31,6 @@ export const SettingsPage = () => {
 
   useEffect(() => {
     void refresh().catch((error) => setMessage(apiErrorMessage(error)));
-    void getWhatsAppStatus()
-      .then(setWhatsAppStatus)
-      .catch((error) => setWhatsAppMessage(apiErrorMessage(error)));
     void getPublicTools()
       .then((tools) => setPublicSkuFormUrl(tools.skuFormUrl))
       .catch(() => setPublicSkuFormUrl(null));
@@ -57,37 +40,6 @@ export const SettingsPage = () => {
       setMessage("Google authorization saved. Test the connection next.");
     }
   }, []);
-
-  useEffect(() => {
-    if (!whatsappConnecting) return;
-    const poll = async () => {
-      try {
-        const nextStatus = await getWhatsAppStatus();
-        setWhatsAppStatus(nextStatus);
-        if (nextStatus.connected) {
-          setQr(null);
-          setWhatsAppConnecting(false);
-          setWhatsAppMessage("WhatsApp connected.");
-          window.dispatchEvent(new Event("kv-whatsapp-status-changed"));
-          return;
-        }
-        setQr(await getWhatsAppQr());
-      } catch (error) {
-        setWhatsAppMessage(apiErrorMessage(error));
-      }
-    };
-    void poll();
-    const timer = window.setInterval(() => void poll(), 2_000);
-    return () => window.clearInterval(timer);
-  }, [whatsappConnecting]);
-
-  useEffect(() => {
-    if (!qr) {
-      setQrImage("");
-      return;
-    }
-    void QRCode.toDataURL(qr, { width: 280, margin: 2 }).then(setQrImage);
-  }, [qr]);
 
   const connect = async () => {
     setBusyAction("connect");
@@ -125,43 +77,6 @@ export const SettingsPage = () => {
       setMessage(apiErrorMessage(error));
     } finally {
       setBusyAction("");
-    }
-  };
-
-  const connectWa = async () => {
-    setWhatsAppMessage("");
-    setWhatsAppConnecting(true);
-    try {
-      setWhatsAppStatus(await connectWhatsApp());
-    } catch (error) {
-      setWhatsAppConnecting(false);
-      setWhatsAppMessage(apiErrorMessage(error));
-    }
-  };
-
-  const disconnectWa = async () => {
-    if (
-      !window.confirm(
-        "Disconnect this WhatsApp account? A new QR scan will be required before messages can be sent.",
-      )
-    )
-      return;
-
-    setWhatsAppDisconnecting(true);
-    setWhatsAppConnecting(false);
-    setWhatsAppMessage("");
-    setQr(null);
-    try {
-      setWhatsAppStatus(await disconnectWhatsApp());
-      setWhatsAppMessage(
-        "WhatsApp disconnected. Connect again to link a different sender account.",
-      );
-      window.dispatchEvent(new Event("kv-whatsapp-status-changed"));
-    } catch (error) {
-      setWhatsAppMessage(apiErrorMessage(error));
-      setWhatsAppStatus(await getWhatsAppStatus().catch(() => null));
-    } finally {
-      setWhatsAppDisconnecting(false);
     }
   };
 
@@ -248,53 +163,6 @@ export const SettingsPage = () => {
               <dd>{testResult.verifiedSheets.join(", ")}</dd>
             </div>
           </dl>
-        )}
-      </div>
-
-      <div className="settings-section">
-        <div className="section-heading">
-          <h2>WhatsApp</h2>
-        </div>
-        <div className="status-card">
-          <div>
-            <span
-              className={`status-dot ${whatsappStatus?.connected ? "ok" : ""}`}
-            />
-            <strong>{whatsappStatus?.status ?? "Checking…"}</strong>
-          </div>
-          <span>{whatsappStatus?.accountId ?? "No linked account"}</span>
-        </div>
-        {whatsappStatus?.lastError && (
-          <div className="notice error-notice">{whatsappStatus.lastError}</div>
-        )}
-        {whatsappMessage && <div className="notice">{whatsappMessage}</div>}
-        <div className="button-row">
-          {!whatsappStatus?.connected && (
-            <button
-              className="primary-button"
-              aria-busy={whatsappConnecting}
-              disabled={whatsappConnecting || whatsappDisconnecting}
-              onClick={() => void connectWa()}
-            >
-              {whatsappConnecting ? "Waiting for scan…" : "Connect WhatsApp"}
-            </button>
-          )}
-          {whatsappStatus?.connected && (
-            <button
-              className="secondary-button danger-text"
-              aria-busy={whatsappDisconnecting}
-              disabled={whatsappDisconnecting}
-              onClick={() => void disconnectWa()}
-            >
-              Disconnect WhatsApp
-            </button>
-          )}
-        </div>
-        {qrImage && (
-          <div className="whatsapp-qr">
-            <img src={qrImage} alt="WhatsApp connection QR code" />
-            <p>Scan with WhatsApp → Linked devices → Link a device.</p>
-          </div>
         )}
       </div>
 

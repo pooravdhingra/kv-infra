@@ -508,7 +508,7 @@ export const ReceivingPage = () => {
                     setSendDeliveryConfirmation(event.target.checked)
                   }
                 />{" "}
-                Send delivery confirmation on WhatsApp
+                Prepare a manual WhatsApp delivery confirmation
               </label>
             )}
             <label>

@@ -22,7 +22,7 @@ export const NewSupplierRequestPage = () => {
   const [suppliersLoading, setSuppliersLoading] = useState(false);
   const [quantity, setQuantity] = useState(0);
   const [messageBody, setMessageBody] = useState("");
-  const [autoFollowUpEnabled, setAutoFollowUpEnabled] = useState(true);
+  const [followUpEnabled, setFollowUpEnabled] = useState(true);
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -90,7 +90,7 @@ export const NewSupplierRequestPage = () => {
         supplierNumber,
         quantity,
         messageBody,
-        autoFollowUpEnabled,
+        followUpEnabled,
         notes,
       });
       window.location.assign(
@@ -172,10 +172,10 @@ export const NewSupplierRequestPage = () => {
         <label className="check-label">
           <input
             type="checkbox"
-            checked={autoFollowUpEnabled}
-            onChange={(event) => setAutoFollowUpEnabled(event.target.checked)}
+            checked={followUpEnabled}
+            onChange={(event) => setFollowUpEnabled(event.target.checked)}
           />
-          Send follow-ups every three days until received
+          Show a reminder three days after each recorded send
         </label>
         <label>
           Internal notes
@@ -192,7 +192,7 @@ export const NewSupplierRequestPage = () => {
             saving || !line || !supplierNumber || quantity <= 0 || !messageBody
           }
         >
-          {saving ? "Sending…" : "Send WhatsApp request"}
+          {saving ? "Saving…" : "Save message draft"}
         </button>
       </form>
     </section>

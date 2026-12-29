@@ -11,7 +11,6 @@ The live data model for version `0.11.0` is intentionally represented in readabl
 - Packing session: `PACK-YYYY-NNNN`
 - Allocation event: `ALLOC-YYYY-NNNN`
 - Supplier request: `REQ-YYYY-NNNN`
-- WhatsApp log event: `MSG-YYYY-NNNN`
 - Client order link: `COL-YYYY-NNNN`
 
 IDs, not row numbers, are cross-sheet references. A repeated SKU in one order is valid because each line has its own stable ID. Yearly sequences use four digits as a minimum and continue beyond them.
@@ -25,8 +24,7 @@ IDs, not row numbers, are cross-sheet references. A repeated SKU in one order is
 - **Receipt**: append-only incoming-material event, optionally linked to one exact order line.
 - **Packing event**: append-only start/finish/unlink snapshots under one packing ID.
 - **Allocation event**: append-only positive reservation or negative compensating cancellation.
-- **Supplier request**: shortfall request, delivery state, and follow-up schedule.
-- **WhatsApp message**: append-only attempted-send audit, including failures.
+- **Supplier request**: shortfall request, grouped initial draft, operator-recorded sends, delivery state, and follow-up schedule.
 - **Client order link**: customer-bound capability lifecycle; the signed token itself is never stored in Sheets.
 - **Application session**: signed HttpOnly role cookie; no session row is stored in Sheets.
 
@@ -34,7 +32,7 @@ IDs, not row numbers, are cross-sheet references. A repeated SKU in one order is
 
 - An order is derived as `PENDING` or `COMPLETED`; active row statuses include stock states, `CANCELLED`, and `SHIPPED`.
 - Pending stock state is `READY_TO_RESERVE`, `NEEDS_PACKING`, `NEEDS_SUPPLIER`, or `FULLY_RESERVED` in API responses (written with spaces in visible order cells).
-- Supplier request status is `SENT`, `SEND FAILED`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. `FOLLOW_UP_DUE` is calculated, never stored.
+- Supplier request status is `SENT`, `DRAFT`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. `FOLLOW_UP_DUE` is calculated, never stored.
 - QA status is `IN PACKING` or `FINISHED`. Both are append events under one packing ID; start rows are never rewritten.
 - Client order link status is derived as `OPEN`, `SUBMITTED`, `DISABLED`, or `SHIPPED`.
 

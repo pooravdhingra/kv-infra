@@ -54,3 +54,15 @@ export const followUpMessage = (items: SupplierMessageItem[]) =>
         `${index + 1}. ${item.itemDescription} - ${quantityLabel(item.quantity)} ${item.unit.toLowerCase()}`,
     )
     .join("\n")}\n\nkab tak bhijvaoge?`;
+
+export const normalizeContact = (number: string, countryCode = "91") => {
+  const explicit = /^\s*(?:\+|00)/.test(number);
+  const digits = number.replace(/\D/g, "").replace(/^00/, "");
+  return !explicit && digits.length === 10 ? countryCode + digits : digits;
+};
+
+export const whatsappWebDraftUrl = (number: string, message: string) => {
+  const url = new URL("https://web.whatsapp.com/send");
+  url.search = new URLSearchParams({ phone: number, text: message }).toString();
+  return url.href;
+};

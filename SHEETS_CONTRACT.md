@@ -68,17 +68,9 @@ Direct reservations append a positive `QTY ASSIGNED`. Cancellation never removes
 
 ## SUPPLIER REQUESTS
 
-`REQUEST ID`, `ORDER ID`, `ORDER LINE ID`, `SKU`, `ITEM DESCRIPTION`, `REQUIRED QTY`, `AVAILABLE QTY`, `SHORTFALL QTY`, `SELECTED SUPPLIER`, `SUPPLIER NUMBER`, `SUPPLIER PRIORITY`, `LAST MESSAGE AT`, `NEXT FOLLOW-UP AT`, `STATUS`, `AUTO FOLLOW-UP ENABLED`, `NOTES`
+`REQUEST ID`, `ORDER ID`, `ORDER LINE ID`, `SKU`, `ITEM DESCRIPTION`, `REQUIRED QTY`, `AVAILABLE QTY`, `SHORTFALL QTY`, `SELECTED SUPPLIER`, `SUPPLIER NUMBER`, `SUPPLIER PRIORITY`, `LAST MESSAGE AT`, `NEXT FOLLOW-UP AT`, `STATUS`, `FOLLOW-UP ENABLED`, `NOTES`, `MESSAGE GROUP ID`, `MESSAGE BODY`, `FOLLOW-UP COUNT`, `DELIVERY CONFIRMATION PENDING`
 
-Status is `SENT`, `SEND FAILED`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. A failed WhatsApp attempt remains visible and retryable. Successful initial and follow-up sends set the next follow-up to three days after the send timestamp. `RECEIVED` always disables follow-ups. Removing its order line marks the request `UNLINKED`, disables follow-ups, clears the next follow-up, and preserves the original identifiers plus an audit note.
-
-## WHATSAPP LOG
-
-`MESSAGE ID`, `REQUEST ID`, `ORDER ID`, `SKU`, `SUPPLIER NAME`, `SUPPLIER NUMBER`, `MESSAGE TYPE`, `MESSAGE BODY`, `SENT AT`, `ERROR MESSAGE`, `FOLLOW-UP NUMBER`, `NOTES`
-
-Append-only. Message type is `INITIAL ORDER`, `FOLLOW-UP`, or `DELIVERY CONFIRMATION`.
-
-Every attempted send is logged. A successful row has `SENT AT`; a failed row has `ERROR MESSAGE`. Session credentials and WhatsApp encryption material are never written to Sheets.
+One row per order line. Status is `DRAFT`, `SENT`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. Drafts sharing a message group are presented together. Only an operator's **Mark sent** action records a send. Enabled reminders are due three days after the last recorded send. Receiving or unlinking clears reminders. An optional delivery confirmation is queued for manual sending. The app no longer uses a WhatsApp Log tab.
 
 ## Write safety
 
