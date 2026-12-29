@@ -51,7 +51,6 @@ The UI can load without Google, but business data and mutations require a valid 
 | **Inventory** `/inventory`                              | Searchable stock buckets and locations for every active SKU                                          | Open an SKU’s inventory detail                                                                                                                                        |
 | **Inventory detail** `/inventory/:sku`                  | Packed/available/unpacked/in-packing/defective totals                                                | Apply signed audited deltas or change location; a reason is required                                                                                                  |
 | **Suppliers** `/supplier-requests`                      | All requests and send/follow-up state                                                                | Review drafts and due reminders, open WhatsApp Web, mark sent, confirm or receive                                                                                     |
-| **New supplier request** `/supplier-requests/new`       | One order-line shortfall and priority-sorted suppliers                                               | Edit and save one initial message draft                                                                                                                               |
 | **Review supplier requests** `/supplier-requests/group` | All eligible shortfalls for one order                                                                | Choose suppliers/quantities, edit each draft, approve every draft, then save grouped drafts by supplier number                                                        |
 | **Settings** `/settings`                                | Google and private mobile SKU-link status                                                            | Connect/test/reconnect/disconnect Google; copy the mobile SKU link                                                                                                    |
 | **Customer order** `/order/:token`                      | Public SKU catalogue and order form, then a restricted summary                                       | Submit once; no inventory, supplier, allocation, or Sheet internals are exposed                                                                                       |
@@ -65,7 +64,7 @@ Unknown authenticated routes show a simple not-found page.
 2. Create or accept an order, then open its detail page and refresh stock.
 3. Reserve packed stock where available.
 4. For unpacked stock, start and finish packing; linked good stock auto-assigns only up to the line’s remaining need.
-5. For shortages, prepare an individual request or use **Request all shortfalls**.
+5. For shortages, use **Request all shortfalls** on the order. Suppliers shows one unsent message per phone number across pending orders.
 6. Receive deliveries. Link the exact order line only when the receipt belongs to it, and explicitly choose whether to stop its supplier follow-up.
 7. Complete packing/QA, reserve any balance, and ship only after every active line is fully reserved.
 

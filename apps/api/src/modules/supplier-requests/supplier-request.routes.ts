@@ -12,14 +12,6 @@ export const createSupplierRequestRouter = (
   router.get("/pending", async (_request, response) => {
     response.json({ data: await service.pending() });
   });
-  router.post("/", async (request, response) => {
-    response.status(201).json({
-      data: await service.create(
-        request.body,
-        request.header("Idempotency-Key") || undefined,
-      ),
-    });
-  });
   router.post("/bulk", async (request, response) => {
     response.status(201).json({
       data: await service.createBulk(

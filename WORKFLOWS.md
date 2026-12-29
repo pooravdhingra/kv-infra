@@ -56,7 +56,7 @@ The allocation ledger is authoritative for active reserved quantity. Order reads
 
 ## Supplier request and follow-up
 
-Save individual or grouped supplier drafts and review the queue. Open each draft in WhatsApp Web, send it there, and select **Mark sent** to start a three-day reminder. A linked receipt can close the request and queue a manual delivery-confirmation draft.
+Use **Request all shortfalls** to save approved drafts from the order. The Suppliers queue combines unsent order lines across pending orders by supplier phone number. Open each draft in WhatsApp Web, send it there, and select **Mark sent** to start a three-day reminder. A linked receipt can close the request and queue a manual delivery-confirmation draft.
 
 ## Client order and mobile SKU links
 

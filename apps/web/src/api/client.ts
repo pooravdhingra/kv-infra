@@ -29,7 +29,6 @@ import {
   type CancelAllocationRequest,
   type BulkCreateSupplierRequests,
   type CreateAllocationRequest,
-  type CreateSupplierRequest,
   type CreateSkuRequest,
   type CreateOrderRequest,
   type CreateReceiptRequest,
@@ -328,15 +327,6 @@ export const listAllSuppliers = async () =>
 export const listSupplierRequests = async (pending = false) =>
   supplierRequestListResponseSchema.parse(
     (await api.get(`/supplier-requests${pending ? "/pending" : ""}`)).data,
-  ).data;
-
-export const createSupplierRequest = async (input: CreateSupplierRequest) =>
-  supplierRequestResponseSchema.parse(
-    (
-      await api.post("/supplier-requests", input, {
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-      })
-    ).data,
   ).data;
 
 export const createBulkSupplierRequests = async (

@@ -2069,3 +2069,108 @@ blockquote {
     gap: 10px;
   }
 }
+
+.supplier-queue {
+  margin-block: 24px 36px;
+}
+
+.supplier-queue h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.supplier-queue h2 span,
+.supplier-draft-kind {
+  background: #e7eee3;
+  color: #365643;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.supplier-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.supplier-draft-card,
+.supplier-queue-empty {
+  min-width: 0;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #dfded4;
+  border-radius: 16px;
+  background: #fffdf8;
+}
+
+.supplier-draft-card h3 {
+  margin: 12px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.supplier-draft-card p {
+  margin: 0;
+  color: #565f54;
+}
+
+.supplier-draft-orders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.supplier-draft-label {
+  display: block;
+  margin-block: 16px;
+  font-weight: 600;
+}
+
+.supplier-draft-editor {
+  display: grid;
+  margin-top: 6px;
+}
+
+.supplier-draft-editor::after,
+.supplier-draft-editor textarea {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 96px;
+  border: 1px solid #deddd3;
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.supplier-draft-editor::after {
+  content: attr(data-replica);
+  visibility: hidden;
+}
+
+.supplier-draft-editor textarea {
+  background: #f7f7f0;
+  overflow: hidden;
+  resize: none;
+}
+
+.supplier-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.supplier-register-title {
+  margin-top: 24px;
+}

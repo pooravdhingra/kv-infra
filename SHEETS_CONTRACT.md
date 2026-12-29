@@ -70,7 +70,7 @@ Direct reservations append a positive `QTY ASSIGNED`. Cancellation never removes
 
 `REQUEST ID`, `ORDER ID`, `ORDER LINE ID`, `SKU`, `ITEM DESCRIPTION`, `REQUIRED QTY`, `AVAILABLE QTY`, `SHORTFALL QTY`, `SELECTED SUPPLIER`, `SUPPLIER NUMBER`, `SUPPLIER PRIORITY`, `LAST MESSAGE AT`, `NEXT FOLLOW-UP AT`, `STATUS`, `FOLLOW-UP ENABLED`, `NOTES`, `MESSAGE GROUP ID`, `MESSAGE BODY`, `FOLLOW-UP COUNT`, `DELIVERY CONFIRMATION PENDING`
 
-One row per order line. Status is `DRAFT`, `SENT`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. Drafts sharing a message group are presented together. Only an operator's **Mark sent** action records a send. Enabled reminders are due three days after the last recorded send. Receiving or unlinking clears reminders. An optional delivery confirmation is queued for manual sending. The app no longer uses a WhatsApp Log tab.
+One row per order line. Status is `DRAFT`, `SENT`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. `MESSAGE GROUP ID` records the original batch grouping. The live send queue combines unsent drafts from pending orders by normalized `SUPPLIER NUMBER`. Only an operator's **Mark sent** action records a send. Enabled reminders are due three days after the last recorded send. Receiving or unlinking clears reminders. An optional delivery confirmation is queued for manual sending. The app no longer uses a WhatsApp Log tab.
 
 ## Write safety
 
