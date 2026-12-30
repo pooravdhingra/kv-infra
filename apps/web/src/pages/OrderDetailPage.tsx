@@ -277,17 +277,20 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
         onChange={(event) => setItemSearch(event.target.value)}
       />
       <div className="data-table" role="table" aria-label="Order stock check">
-        <div className="order-stock-row order-stock-head" role="row">
-          <span>SKU / item</span>
-          <span>OEM</span>
-          <span>Model</span>
-          <span>Required</span>
-          <span>Available</span>
-          <span>Unpacked</span>
-          <span>Reserved</span>
-          <span>Shortfall</span>
-          <span>Status</span>
-          <span>Suggested action</span>
+        <div
+          className="order-stock-row order-stock-head mobile-record-head"
+          role="row"
+        >
+          <span role="columnheader">SKU / item</span>
+          <span role="columnheader">OEM</span>
+          <span role="columnheader">Model</span>
+          <span role="columnheader">Required</span>
+          <span role="columnheader">Available</span>
+          <span role="columnheader">Unpacked</span>
+          <span role="columnheader">Reserved</span>
+          <span role="columnheader">Shortfall</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader">Suggested action</span>
         </div>
         {!order.items.some((line) => matchesOrderItem(line, itemSearch)) && (
           <div className="table-empty">No matching order items.</div>
@@ -295,24 +298,49 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
         {order.items
           .filter((line) => matchesOrderItem(line, itemSearch))
           .map((line) => (
-            <div className="order-stock-row" role="row" key={line.orderLineId}>
-              <span>
+            <div
+              className="order-stock-row mobile-record"
+              role="row"
+              key={line.orderLineId}
+            >
+              <span role="cell" data-field="SKU / item" data-wide="true">
                 <strong>{line.sku}</strong>
                 <small>{line.itemDescription}</small>
               </span>
-              <span>{line.oem ?? ""}</span>
-              <span>{line.model ?? ""}</span>
-              <span>
+              <span role="cell" data-field="OEM">
+                {line.oem ?? ""}
+              </span>
+              <span role="cell" data-field="Model">
+                {line.model ?? ""}
+              </span>
+              <span role="cell" data-field="Required">
                 {line.totalQuantity} {line.unit}
               </span>
-              <span>{line.availableQuantity}</span>
-              <span>{line.unpackedQuantity}</span>
-              <span>{line.reservedQuantity}</span>
-              <strong>{line.shortfallQuantity}</strong>
-              <span className={`stock-badge ${line.stockStatus.toLowerCase()}`}>
+              <span role="cell" data-field="Available">
+                {line.availableQuantity}
+              </span>
+              <span role="cell" data-field="Unpacked">
+                {line.unpackedQuantity}
+              </span>
+              <span role="cell" data-field="Reserved">
+                {line.reservedQuantity}
+              </span>
+              <strong role="cell" data-field="Shortfall">
+                {line.shortfallQuantity}
+              </strong>
+              <span
+                role="cell"
+                data-field="Status"
+                className={`stock-badge ${line.stockStatus.toLowerCase()}`}
+              >
                 {statusLabel[line.stockStatus]}
               </span>
-              <span className="line-actions">
+              <span
+                role="cell"
+                data-field="Suggested action"
+                data-wide="true"
+                className="line-actions"
+              >
                 {order.status === "PENDING" && (
                   <>
                     {actionHref(line.suggestedAction, order.orderId, line) ? (
@@ -411,22 +439,27 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
         <h2>Allocation history</h2>
       </div>
       <div className="data-table" role="table" aria-label="Order allocations">
-        <div className="allocation-row allocation-head" role="row">
-          <span>Allocation</span>
-          <span>SKU / item</span>
-          <span>Quantity</span>
-          <span>Status</span>
-          <span>Notes</span>
-          <span />
+        <div
+          className="allocation-row allocation-head mobile-record-head"
+          role="row"
+        >
+          <span role="columnheader">Allocation</span>
+          <span role="columnheader">SKU / item</span>
+          <span role="columnheader">Quantity</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader">Notes</span>
+          <span role="columnheader" />
         </div>
         {allocations.map((allocation) => (
           <div
-            className="allocation-row"
+            className="allocation-row mobile-record"
             role="row"
             key={allocation.allocationId}
           >
-            <strong>{allocation.allocationId}</strong>
-            <span>
+            <strong role="cell" data-field="Allocation" data-wide="true">
+              {allocation.allocationId}
+            </strong>
+            <span role="cell" data-field="SKU / item" data-wide="true">
               <strong>{allocation.sku}</strong>
               <small>
                 {[
@@ -438,12 +471,16 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
                   .join(" · ")}
               </small>
             </span>
-            <span>
+            <span role="cell" data-field="Quantity">
               {allocation.quantityAssigned} {allocation.unit}
             </span>
-            <span>{allocation.cancelled ? "Cancelled" : "Active"}</span>
-            <span>{allocation.notes || "—"}</span>
-            <span>
+            <span role="cell" data-field="Status">
+              {allocation.cancelled ? "Cancelled" : "Active"}
+            </span>
+            <span role="cell" data-field="Notes" data-wide="true">
+              {allocation.notes || "—"}
+            </span>
+            <span role="cell" data-field="Actions" data-wide="true">
               {!allocation.cancelled && order.status === "PENDING" && (
                 <button
                   className="text-button danger-text"
