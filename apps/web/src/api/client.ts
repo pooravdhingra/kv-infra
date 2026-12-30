@@ -47,6 +47,7 @@ import {
   type PublicOrderSubmission,
 } from "@kv-infra/shared";
 import axios, { AxiosError } from "axios";
+import { packagingMovementSchema } from "@kv-infra/shared";
 import {
   packagingMaterialSchema,
   type PackagingSize,
@@ -75,6 +76,12 @@ export const adjustPackaging = async (
     (await api.post(`/packaging/${encodeURIComponent(id)}/adjust`, adjustment))
       .data.data,
   );
+export const listPackagingHistory = async (id: string) =>
+  packagingMovementSchema
+    .array()
+    .parse(
+      (await api.get(`/packaging/${encodeURIComponent(id)}/history`)).data.data,
+    );
 
 api.interceptors.response.use(
   (response) => response,

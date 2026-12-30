@@ -3,21 +3,40 @@ import {
   packagingLabel,
   packagingSizeSchema,
   type PackagingMaterial,
+  type PackagingMovement,
 } from "@kv-infra/shared";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   adjustPackaging,
   apiErrorMessage,
   createPackaging,
   listPackaging,
+  listPackagingHistory,
 } from "../api/client";
 
 export const PackagingMaterialsPage = () => {
   const [rows, setRows] = useState<PackagingMaterial[]>([]);
   const [kind, setKind] = useState<(typeof packagingKinds)[number]>("Carton");
   const [selected, setSelected] = useState<PackagingMaterial | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const [history, setHistory] = useState<PackagingMovement[] | null>(null);
+  const [historyError, setHistoryError] = useState("");
+  useEffect(() => {
+    if (!historyId) return;
+    let current = true;
+    void listPackagingHistory(historyId)
+      .then((items) => {
+        if (current) setHistory(items);
+      })
+      .catch((err) => {
+        if (current) setHistoryError(apiErrorMessage(err));
+      });
+    return () => {
+      current = false;
+    };
+  }, [historyId]);
   const [adding, setAdding] = useState(false);
-  const editor = useRef<HTMLElement>(null);
+  const editor = useRef<HTMLElement | HTMLFormElement>(null);
   useEffect(() => {
     if (adding || selected) editor.current?.focus();
   }, [adding, selected]);
@@ -103,6 +122,7 @@ export const PackagingMaterialsPage = () => {
           disabled={busy || loading}
           onClick={() => {
             setSelected(null);
+            setHistoryId(null);
             setAdding(!adding);
           }}
         >
@@ -119,9 +139,11 @@ export const PackagingMaterialsPage = () => {
           {notice}
         </div>
       )}
-      {(adding || selected) && (
+      {adding && (
         <section
-          ref={editor}
+          ref={(node) => {
+            editor.current = node;
+          }}
           tabIndex={-1}
           className="packaging-card packaging-editor"
         >
@@ -171,57 +193,6 @@ export const PackagingMaterialsPage = () => {
               </button>
             </form>
           )}
-          {selected && (
-            <form className="sku-form" key={selected.id} onSubmit={adjust}>
-              <div className="section-heading">
-                <h2>Adjust stock</h2>
-                <span>{selected.stock} pcs on hand</span>
-              </div>
-              <p className="packaging-caption">{packagingLabel(selected)}</p>
-              <div className="packaging-dimensions">
-                <label>
-                  Direction
-                  <select name="direction">
-                    <option value="increase">Increase stock</option>
-                    <option value="decrease">Decrease stock</option>
-                  </select>
-                </label>
-                <label>
-                  Quantity (pcs)
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000000000"
-                    step="1"
-                    name="quantity"
-                    required
-                  />
-                </label>
-              </div>
-              <label>
-                Reason
-                <input
-                  name="reason"
-                  required
-                  maxLength={300}
-                  placeholder="e.g. Stock received or used"
-                />
-              </label>
-              <div className="button-row">
-                <button className="primary-button" disabled={busy}>
-                  Save adjustment
-                </button>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setSelected(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
         </section>
       )}
       <div className="section-heading">
@@ -253,26 +224,180 @@ export const PackagingMaterialsPage = () => {
                     (a.height ?? 0) - (b.height ?? 0),
                 )
                 .map((item) => (
-                  <tr key={item.id}>
-                    <th scope="row">{packagingLabel(item)}</th>
-                    <td>
-                      <strong>{item.stock.toLocaleString()}</strong>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="secondary-button"
-                        aria-label={`Adjust stock for ${packagingLabel(item)}`}
-                        disabled={busy}
-                        onClick={() => {
-                          setAdding(false);
-                          setSelected(item);
-                        }}
-                      >
-                        Adjust stock
-                      </button>
-                    </td>
-                  </tr>
+                  <Fragment key={item.id}>
+                    <tr>
+                      <th scope="row">{packagingLabel(item)}</th>
+                      <td>
+                        <strong>{item.stock.toLocaleString()}</strong>
+                      </td>
+                      <td>
+                        <div className="packaging-row-actions">
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            aria-expanded={selected?.id === item.id}
+                            aria-label={`Adjust stock for ${packagingLabel(item)}`}
+                            disabled={busy}
+                            onClick={() => {
+                              setAdding(false);
+                              setHistoryId(null);
+                              setSelected(
+                                selected?.id === item.id ? null : item,
+                              );
+                            }}
+                          >
+                            Adjust stock
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            aria-label={`View history for ${packagingLabel(item)}`}
+                            aria-expanded={historyId === item.id}
+                            disabled={busy}
+                            onClick={() => {
+                              setSelected(null);
+                              setAdding(false);
+                              setHistory(null);
+                              setHistoryError("");
+                              setHistoryId(
+                                historyId === item.id ? null : item.id,
+                              );
+                            }}
+                          >
+                            {historyId === item.id
+                              ? "Hide history"
+                              : "View history"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {selected?.id === item.id && (
+                      <tr>
+                        <td colSpan={3} className="packaging-expanded">
+                          <form
+                            className="sku-form"
+                            tabIndex={-1}
+                            ref={(node) => {
+                              editor.current = node;
+                            }}
+                            onSubmit={adjust}
+                          >
+                            <div className="section-heading">
+                              <h2>Adjust stock</h2>
+                              <span>{selected.stock} pcs on hand</span>
+                            </div>
+                            <p className="packaging-caption">
+                              {packagingLabel(selected)}
+                            </p>
+                            <div className="packaging-adjust-controls">
+                              <label>
+                                Adjustment
+                                <select name="direction">
+                                  <option value="increase">Add stock</option>
+                                  <option value="decrease">
+                                    Decrease stock
+                                  </option>
+                                </select>
+                              </label>
+                              <label>
+                                <span>by</span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="1000000000"
+                                  step="1"
+                                  name="quantity"
+                                  aria-label="Adjustment quantity in pcs"
+                                  required
+                                />
+                                <span>pcs</span>
+                              </label>
+                            </div>
+                            <label>
+                              Remarks
+                              <input
+                                name="reason"
+                                required
+                                maxLength={300}
+                                placeholder="e.g. Stock received or used"
+                              />
+                            </label>
+                            <div className="button-row">
+                              <button
+                                className="primary-button"
+                                disabled={busy}
+                              >
+                                Save adjustment
+                              </button>
+                              <button
+                                className="secondary-button"
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setSelected(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    )}
+                    {historyId === item.id && (
+                      <tr>
+                        <td colSpan={3} className="packaging-expanded">
+                          <section
+                            className="packaging-history"
+                            aria-label={`Stock history for ${packagingLabel(item)}`}
+                          >
+                            <h3>Stock history</h3>
+                            {historyError ? (
+                              <p role="alert">{historyError}</p>
+                            ) : history === null ? (
+                              <p role="status">Loading stock history…</p>
+                            ) : !history.length ? (
+                              <p>No stock changes yet.</p>
+                            ) : (
+                              <table aria-label="Last 10 stock changes">
+                                <thead>
+                                  <tr>
+                                    <th>Date</th>
+                                    <th>Adjustment</th>
+                                    <th>Remarks</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {history.map((movement) => (
+                                    <tr key={movement.id}>
+                                      <td>
+                                        <time dateTime={movement.timestamp}>
+                                          {new Date(
+                                            movement.timestamp,
+                                          ).toLocaleString()}
+                                        </time>
+                                      </td>
+                                      <td>
+                                        {movement.delta > 0 ? "+" : "−"}
+                                        {Math.abs(
+                                          movement.delta,
+                                        ).toLocaleString()}{" "}
+                                        pcs
+                                      </td>
+                                      <td>
+                                        {movement.remarks}
+                                        {movement.packingId && (
+                                          <small>{movement.packingId}</small>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+                          </section>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
             </tbody>
           </table>

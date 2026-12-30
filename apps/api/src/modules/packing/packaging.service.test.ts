@@ -136,6 +136,27 @@ describe("packaging", () => {
         service.adjust(materialId, adjustment),
       ).resolves.toMatchObject({ stock: 3 });
       expect(batchUpdateRanges).toHaveBeenCalledTimes(1);
+      for (let i = 0; i < 12; i++)
+        ledger.push([
+          randomUUID(),
+          "2026-12-30T08:00:00.000Z",
+          materialId,
+          "1",
+          `Remark ${i}`,
+          "",
+        ]);
+      ledger.push([
+        randomUUID(),
+        "2026-12-30T08:01:00.000Z",
+        randomUUID(),
+        "1",
+        "Other material",
+        "",
+      ]);
+      const history = await service.history(materialId);
+      expect(history.map(({ remarks }) => remarks)).toEqual(
+        Array.from({ length: 10 }, (_, i) => `Remark ${11 - i}`),
+      );
     } finally {
       env.MASTER_SPREADSHEET_ID = previous;
     }

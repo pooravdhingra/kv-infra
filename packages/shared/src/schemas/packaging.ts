@@ -1,6 +1,14 @@
 import { z } from "zod";
 
 export const packagingKinds = ["Carton", "Box", "Poly"] as const;
+export const packagingMovementSchema = z.object({
+  id: z.string().uuid(),
+  timestamp: z.string().datetime({ offset: true }),
+  delta: z.number().int(),
+  remarks: z.string(),
+  packingId: z.string().nullable(),
+});
+export type PackagingMovement = z.infer<typeof packagingMovementSchema>;
 const dim = z.number().positive().max(10000);
 const units = z.number().int().nonnegative().max(1_000_000_000);
 const size = {

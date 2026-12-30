@@ -1,6 +1,6 @@
 # API contract
 
-Authenticated packaging endpoints: `GET /api/packaging` lists sizes and stock; `POST /api/packaging` adds a size (`kind`, `length`, `breadth`, `height`, with `null` height for Poly); `POST /api/packaging/:id/adjust` accepts `delta`, `reason`, and a UUID `operationId`. Packing finish accepts optional `packagingUsage: [{ materialId, quantity }]` with distinct sizes and positive whole quantities. Insufficient stock returns a conflict without committing the finish.
+Authenticated packaging endpoints: `GET /api/packaging` lists sizes and stock; `POST /api/packaging` adds a size (`kind`, `length`, `breadth`, `height`, with `null` height for Poly); `POST /api/packaging/:id/adjust` accepts `delta`, `reason`, and a UUID `operationId`. `GET /api/packaging/:id/history` returns up to ten stock movements, newest appended first. Packing finish accepts optional `packagingUsage: [{ materialId, quantity }]` with distinct sizes and positive whole quantities. Insufficient stock returns a conflict without committing the finish.
 
 This contract reflects API version `0.11.0`. All endpoints use JSON under `/api`. Successful responses use `{ "data": ... }`; failures use `{ "error": { "code": "...", "message": "...", "details"?: ... } }`.
 
