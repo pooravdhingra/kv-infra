@@ -34,6 +34,9 @@ export const AppShell = ({
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <header className="topbar">
         <a className="brand" href="/" aria-label="KV Operations OS home">
           <img src="/kv-logo.png" alt="" width="40" height="40" />
@@ -72,27 +75,27 @@ export const AppShell = ({
         </div>
       </header>
       <nav className="nav" aria-label="Main navigation">
-        {links.map(([to, label]) => (
-          <a
-            key={to}
-            href={to}
-            className={
-              to === "/orders" ||
-              to === "/packing" ||
-              to === "/supplier-requests"
-                ? window.location.pathname.startsWith(to)
-                  ? "active"
-                  : ""
-                : window.location.pathname === to
-                  ? "active"
-                  : ""
-            }
-          >
-            {label}
-          </a>
-        ))}
+        {links.map(([to, label]) => {
+          const path = window.location.pathname;
+          const active =
+            path === to || (to !== "/" && path.startsWith(`${to}/`));
+          return (
+            <a
+              key={to}
+              href={to}
+              className={active ? "active" : ""}
+              aria-current={
+                active ? (path === to ? "page" : "location") : undefined
+              }
+            >
+              {label}
+            </a>
+          );
+        })}
       </nav>
-      <main>{children}</main>
+      <main id="main-content" tabIndex={-1}>
+        {children}
+      </main>
     </div>
   );
 };

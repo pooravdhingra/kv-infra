@@ -56,19 +56,21 @@ export const OrdersPage = () => {
         </div>
       </div>
 
-      <div className="order-tabs" role="tablist" aria-label="Order status">
+      <div
+        className="order-tabs"
+        role="group"
+        aria-label="Filter by order status"
+      >
         <button
           className={activeTab === "pending" ? "is-active" : ""}
-          role="tab"
-          aria-selected={activeTab === "pending"}
+          aria-pressed={activeTab === "pending"}
           onClick={() => setActiveTab("pending")}
         >
           Pending orders <span>{pendingOrders.length}</span>
         </button>
         <button
           className={activeTab === "completed" ? "is-active" : ""}
-          role="tab"
-          aria-selected={activeTab === "completed"}
+          aria-pressed={activeTab === "completed"}
           onClick={() => setActiveTab("completed")}
         >
           Completed orders <span>{completedOrders.length}</span>
@@ -78,7 +80,13 @@ export const OrdersPage = () => {
       {loading ? (
         <p>Loading orders…</p>
       ) : (
-        <div className="data-table" role="table" aria-label="Pending orders">
+        <div
+          className="data-table"
+          role="table"
+          aria-label={
+            activeTab === "pending" ? "Pending orders" : "Completed orders"
+          }
+        >
           <div className="orders-row orders-head" role="row">
             <span>Order</span>
             <span>Customer</span>

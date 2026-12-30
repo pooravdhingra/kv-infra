@@ -319,7 +319,7 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
           <span>Quantity remaining to account for</span>
           <strong>{unaccounted}</strong>
         </div>
-        <fieldset className="packing-dimensions-panel">
+        <fieldset className="packaging-card packaging-usage">
           <legend>Packaging used (optional)</legend>
           <p>
             Enter pieces used by size. Leave blank to finish without deducting
@@ -339,16 +339,20 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
                   : "Record packaging usage"}
             </button>
           ) : materials.length ? (
-            <div className="form-grid">
+            <div className="packaging-usage-list">
               {materials.map((item) => (
-                <label key={item.id}>
-                  {packagingLabel(item)} ({item.stock} in stock)
+                <label key={item.id} className="packaging-usage-row">
+                  <span>
+                    <strong>{packagingLabel(item)}</strong>
+                    <small>{item.stock.toLocaleString()} pcs in stock</small>
+                  </span>
                   <input
+                    aria-label={`Pieces used: ${packagingLabel(item)}`}
                     type="number"
                     min="0"
                     max={item.stock}
                     step="1"
-                    placeholder="0"
+                    placeholder="0 pcs"
                     value={usage[item.id] ?? ""}
                     onChange={(event) => {
                       const quantity = event.target.value;
