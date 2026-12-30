@@ -44,6 +44,8 @@ const OrderSummary = ({ state }: { state: PublicOrderState }) => {
         <div className="public-order-row public-order-head" role="row">
           <span>SKU</span>
           <span>Item</span>
+          <span role="columnheader">OEM</span>
+          <span role="columnheader">Model</span>
           <span>Cartons</span>
           <span>Quantity</span>
         </div>
@@ -55,6 +57,8 @@ const OrderSummary = ({ state }: { state: PublicOrderState }) => {
           >
             <strong>{item.sku}</strong>
             <span>{item.itemDescription}</span>
+            <span role="cell">{item.oem ?? ""}</span>
+            <span role="cell">{item.model ?? ""}</span>
             <span>{item.cartons || "—"}</span>
             <span>
               {item.totalQuantity} {item.unit}
@@ -273,7 +277,7 @@ export const PublicOrderPage = ({ token }: { token: string }) => {
                         role="combobox"
                         aria-expanded={activeSkuLine === index}
                         autoComplete="off"
-                        placeholder="Type SKU or item description"
+                        placeholder="Search SKU, item description or model"
                         value={line.skuQuery}
                         onFocus={() => setActiveSkuLine(index)}
                         onBlur={() => setActiveSkuLine(null)}
@@ -300,6 +304,13 @@ export const PublicOrderPage = ({ token }: { token: string }) => {
                             >
                               <strong>{sku.sku}</strong>
                               <span>{sku.itemDescription}</span>
+                              {(sku.oem || sku.model) && (
+                                <span>
+                                  {[sku.oem, sku.model]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
+                              )}
                             </button>
                           ))}
                           {matches.length === 0 && (
@@ -311,6 +322,16 @@ export const PublicOrderPage = ({ token }: { token: string }) => {
                       )}
                     </div>
                   </label>
+                  <div className="public-item-catalog">
+                    <div>
+                      <strong>OEM</strong>
+                      <span>{calculated?.skuDetails.oem ?? ""}</span>
+                    </div>
+                    <div>
+                      <strong>Model</strong>
+                      <span>{calculated?.skuDetails.model ?? ""}</span>
+                    </div>
+                  </div>
                   <label>
                     Cartons
                     <input

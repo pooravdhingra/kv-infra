@@ -369,6 +369,8 @@ export const SkuMasterPage = () => {
               <div className="table-row table-head" role="row">
                 <span>SKU</span>
                 <span>Item description</span>
+                <span>OEM</span>
+                <span>Model</span>
                 <span>Qty / CTN</span>
                 <span>Unit</span>
                 <span>Weight / CTN (kg)</span>
@@ -381,12 +383,9 @@ export const SkuMasterPage = () => {
                 <Fragment key={sku.sku}>
                   <div className="table-row" role="row">
                     <strong>{sku.sku}</strong>
-                    <span>
-                      {sku.itemDescription}
-                      <small className="sku-model-meta">
-                        {[sku.oem, sku.model].filter(Boolean).join(" · ")}
-                      </small>
-                    </span>
+                    <span>{sku.itemDescription}</span>
+                    <span>{sku.oem ?? ""}</span>
+                    <span>{sku.model ?? ""}</span>
                     <span>{displayPackingValue(sku.quantityPerCarton)}</span>
                     <span>{sku.unit}</span>
                     <span>
@@ -411,7 +410,7 @@ export const SkuMasterPage = () => {
                   </div>
                   {editing && form.sku === sku.sku && (
                     <div className="sku-inline-editor" role="row">
-                      <div role="cell" aria-colspan={9}>
+                      <div role="cell" aria-colspan={11}>
                         {skuForm}
                       </div>
                     </div>

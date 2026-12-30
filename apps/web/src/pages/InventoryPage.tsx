@@ -17,7 +17,7 @@ export const InventoryPage = () => {
   }, []);
 
   const filtered = items.filter((item) =>
-    `${item.sku} ${item.itemDescription} ${item.model ?? ""} ${item.warehouseLocation}`
+    `${item.sku} ${item.itemDescription} ${item.oem ?? ""} ${item.model ?? ""} ${item.warehouseLocation}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -60,7 +60,7 @@ export const InventoryPage = () => {
       <input
         className="search-input"
         aria-label="Search inventory"
-        placeholder="Search SKU, description, model, or warehouse location"
+        placeholder="Search SKU, description, OEM, model, or warehouse location"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -72,6 +72,7 @@ export const InventoryPage = () => {
           <div className="inventory-row inventory-head" role="row">
             <span>SKU</span>
             <span>Item description</span>
+            <span role="columnheader">OEM</span>
             <span role="columnheader">Model</span>
             <span>Unpacked</span>
             <span>In packing</span>
@@ -86,6 +87,7 @@ export const InventoryPage = () => {
             <div className="inventory-row" role="row" key={item.sku}>
               <strong>{item.sku}</strong>
               <span>{item.itemDescription}</span>
+              <span role="cell">{item.oem ?? ""}</span>
               <span role="cell">{item.model ?? ""}</span>
               <span>{item.unpackedQuantity}</span>
               <span>{item.inPackingQuantity}</span>

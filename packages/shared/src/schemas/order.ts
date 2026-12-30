@@ -73,6 +73,7 @@ export const orderLineSchema = z.object({
   orderLineId: z.string(),
   sku: skuCodeSchema,
   itemDescription: z.string(),
+  oem: z.string().optional(),
   model: z.string().optional(),
   quantityPerCarton: z.number().nonnegative(),
   unit: z.enum(skuUnits),

@@ -80,6 +80,8 @@ const publicSummary = (order: Order) => ({
   items: order.items.map((item) => ({
     sku: item.sku,
     itemDescription: item.itemDescription,
+    oem: item.oem,
+    model: item.model,
     unit: item.unit,
     cartons: item.cartons,
     totalQuantity: item.totalQuantity,
