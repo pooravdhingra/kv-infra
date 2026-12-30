@@ -65,6 +65,10 @@ export const SkuMasterPage = () => {
   const [manageModels, setManageModels] = useState(false);
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState("");
+  const [missingModelOnly, setMissingModelOnly] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get("missingModel") === "1",
+  );
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingAction, setSavingAction] = useState<"save" | "delete" | "">("");
@@ -141,10 +145,12 @@ export const SkuMasterPage = () => {
     }
   };
 
-  const filtered = skus.filter((sku) =>
-    `${sku.sku} ${sku.itemDescription} ${sku.oem ?? ""} ${sku.model ?? ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
+  const filtered = skus.filter(
+    (sku) =>
+      (!missingModelOnly || !sku.model?.trim()) &&
+      `${sku.sku} ${sku.itemDescription} ${sku.oem ?? ""} ${sku.model ?? ""}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
   );
 
   const remove = async () => {
@@ -205,6 +211,14 @@ export const SkuMasterPage = () => {
 
       <div className={`master-layout ${formCollapsed ? "form-collapsed" : ""}`}>
         <div className="sku-list-panel">
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={missingModelOnly}
+              onChange={(event) => setMissingModelOnly(event.target.checked)}
+            />
+            Show only SKUs missing a model
+          </label>
           <input
             className="search-input"
             aria-label="Search SKU, item description, OEM, or model"

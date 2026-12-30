@@ -108,6 +108,16 @@ export class DashboardService {
         tone: "ATTENTION",
       }),
     );
+    const missingModels = skus.filter((sku) => !sku.model?.trim()).length;
+    if (missingModels)
+      actions.push({
+        id: "fill-missing-models",
+        title: `Update models for ${missingModels} SKU${missingModels === 1 ? "" : "s"}`,
+        detail:
+          "Open the SKU list to assign an OEM-specific model to items missing one.",
+        href: "/skus?missingModel=1",
+        tone: "ATTENTION",
+      });
     skus
       .filter(hasMissingSkuPackingDetails)
       .slice(0, 3)
