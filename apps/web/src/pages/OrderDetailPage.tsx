@@ -1,3 +1,4 @@
+import { matchesOrderItem } from "../lib/order-item-search";
 import { skuItemLabel } from "@kv-infra/shared";
 import { useEffect, useState } from "react";
 import type {
@@ -44,6 +45,7 @@ const actionHref = (action: OrderAction, orderId: string, line: OrderLine) => {
 };
 
 export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
+  const [itemSearch, setItemSearch] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [allocationDrafts, setAllocationDrafts] = useState<
@@ -266,9 +268,19 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
         )}
       </div>
       {message && <div className="notice">{message}</div>}
+      <input
+        type="search"
+        className="search-input"
+        aria-label="Search items in this order"
+        placeholder="Search SKU, item, OEM or model"
+        value={itemSearch}
+        onChange={(event) => setItemSearch(event.target.value)}
+      />
       <div className="data-table" role="table" aria-label="Order stock check">
         <div className="order-stock-row order-stock-head" role="row">
           <span>SKU / item</span>
+          <span>OEM</span>
+          <span>Model</span>
           <span>Required</span>
           <span>Available</span>
           <span>Unpacked</span>
@@ -277,116 +289,123 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
           <span>Status</span>
           <span>Suggested action</span>
         </div>
-        {order.items.map((line) => (
-          <div className="order-stock-row" role="row" key={line.orderLineId}>
-            <span>
-              <strong>{line.sku}</strong>
-              <small>
-                {[line.itemDescription, line.model].filter(Boolean).join(" · ")}
-              </small>
-            </span>
-            <span>
-              {line.totalQuantity} {line.unit}
-            </span>
-            <span>{line.availableQuantity}</span>
-            <span>{line.unpackedQuantity}</span>
-            <span>{line.reservedQuantity}</span>
-            <strong>{line.shortfallQuantity}</strong>
-            <span className={`stock-badge ${line.stockStatus.toLowerCase()}`}>
-              {statusLabel[line.stockStatus]}
-            </span>
-            <span className="line-actions">
-              {order.status === "PENDING" && (
-                <>
-                  {actionHref(line.suggestedAction, order.orderId, line) ? (
-                    <a
-                      className="primary-button compact-action"
-                      href={actionHref(
-                        line.suggestedAction,
-                        order.orderId,
-                        line,
-                      )!}
-                    >
-                      {actionLabel[line.suggestedAction]}
-                    </a>
-                  ) : (
-                    <span className="action-state">
-                      {line.suggestedAction === "NO_ACTION" &&
-                      line.remainingQuantity > 0
-                        ? "In packing"
-                        : actionLabel[line.suggestedAction]}
-                    </span>
-                  )}
-                  {line.alternativeActions
-                    .filter(
-                      (action) =>
-                        action !== "NO_ACTION" && action !== "RESERVE_STOCK",
-                    )
-                    .slice(0, 2)
-                    .map((action) => {
-                      const href = actionHref(action, order.orderId, line);
-                      return href ? (
-                        <a
-                          className="alternative-action"
-                          href={href}
-                          key={action}
-                        >
-                          {actionLabel[action]}
-                        </a>
-                      ) : (
-                        <span
-                          className="alternative-action is-disabled"
-                          key={action}
-                        >
-                          {actionLabel[action]}
-                        </span>
-                      );
-                    })}
-                  {line.availableQuantity > 0 && line.remainingQuantity > 0 && (
-                    <span className="allocation-controls">
-                      <input
-                        aria-label={`Reserve quantity for ${skuItemLabel(line)}`}
-                        type="number"
-                        min="0.000001"
-                        max={Math.min(
-                          line.availableQuantity,
-                          line.remainingQuantity,
-                        )}
-                        step="any"
-                        value={
-                          allocationDrafts[line.orderLineId] ??
-                          Math.min(
-                            line.availableQuantity,
-                            line.remainingQuantity,
-                          )
-                        }
-                        onChange={(event) =>
-                          setAllocationDrafts((current) => ({
-                            ...current,
-                            [line.orderLineId]: event.target.valueAsNumber || 0,
-                          }))
-                        }
-                      />
-                      <button
+        {!order.items.some((line) => matchesOrderItem(line, itemSearch)) && (
+          <div className="table-empty">No matching order items.</div>
+        )}
+        {order.items
+          .filter((line) => matchesOrderItem(line, itemSearch))
+          .map((line) => (
+            <div className="order-stock-row" role="row" key={line.orderLineId}>
+              <span>
+                <strong>{line.sku}</strong>
+                <small>{line.itemDescription}</small>
+              </span>
+              <span>{line.oem ?? ""}</span>
+              <span>{line.model ?? ""}</span>
+              <span>
+                {line.totalQuantity} {line.unit}
+              </span>
+              <span>{line.availableQuantity}</span>
+              <span>{line.unpackedQuantity}</span>
+              <span>{line.reservedQuantity}</span>
+              <strong>{line.shortfallQuantity}</strong>
+              <span className={`stock-badge ${line.stockStatus.toLowerCase()}`}>
+                {statusLabel[line.stockStatus]}
+              </span>
+              <span className="line-actions">
+                {order.status === "PENDING" && (
+                  <>
+                    {actionHref(line.suggestedAction, order.orderId, line) ? (
+                      <a
                         className="primary-button compact-action"
-                        aria-busy={mutating === line.orderLineId}
-                        disabled={
-                          Boolean(mutating) ||
-                          (allocationDrafts[line.orderLineId] ?? 1) <= 0
-                        }
-                        onClick={() => void reserve(line)}
+                        href={actionHref(
+                          line.suggestedAction,
+                          order.orderId,
+                          line,
+                        )!}
                       >
-                        {mutating === line.orderLineId
-                          ? "Reserving…"
-                          : "Reserve"}
-                      </button>
-                    </span>
-                  )}
-                </>
-              )}
-            </span>
-          </div>
-        ))}
+                        {actionLabel[line.suggestedAction]}
+                      </a>
+                    ) : (
+                      <span className="action-state">
+                        {line.suggestedAction === "NO_ACTION" &&
+                        line.remainingQuantity > 0
+                          ? "In packing"
+                          : actionLabel[line.suggestedAction]}
+                      </span>
+                    )}
+                    {line.alternativeActions
+                      .filter(
+                        (action) =>
+                          action !== "NO_ACTION" && action !== "RESERVE_STOCK",
+                      )
+                      .slice(0, 2)
+                      .map((action) => {
+                        const href = actionHref(action, order.orderId, line);
+                        return href ? (
+                          <a
+                            className="alternative-action"
+                            href={href}
+                            key={action}
+                          >
+                            {actionLabel[action]}
+                          </a>
+                        ) : (
+                          <span
+                            className="alternative-action is-disabled"
+                            key={action}
+                          >
+                            {actionLabel[action]}
+                          </span>
+                        );
+                      })}
+                    {line.availableQuantity > 0 &&
+                      line.remainingQuantity > 0 && (
+                        <span className="allocation-controls">
+                          <input
+                            aria-label={`Reserve quantity for ${skuItemLabel(line)}`}
+                            type="number"
+                            min="0.000001"
+                            max={Math.min(
+                              line.availableQuantity,
+                              line.remainingQuantity,
+                            )}
+                            step="any"
+                            value={
+                              allocationDrafts[line.orderLineId] ??
+                              Math.min(
+                                line.availableQuantity,
+                                line.remainingQuantity,
+                              )
+                            }
+                            onChange={(event) =>
+                              setAllocationDrafts((current) => ({
+                                ...current,
+                                [line.orderLineId]:
+                                  event.target.valueAsNumber || 0,
+                              }))
+                            }
+                          />
+                          <button
+                            className="primary-button compact-action"
+                            aria-busy={mutating === line.orderLineId}
+                            disabled={
+                              Boolean(mutating) ||
+                              (allocationDrafts[line.orderLineId] ?? 1) <= 0
+                            }
+                            onClick={() => void reserve(line)}
+                          >
+                            {mutating === line.orderLineId
+                              ? "Reserving…"
+                              : "Reserve"}
+                          </button>
+                        </span>
+                      )}
+                  </>
+                )}
+              </span>
+            </div>
+          ))}
       </div>
       <div className="section-heading order-lines-heading">
         <h2>Allocation history</h2>
