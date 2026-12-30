@@ -1,3 +1,4 @@
+import { skuItemLabel, orderLabel } from "@kv-infra/shared";
 import { SkuModelSelect, useSkuModels } from "../components/SkuModelSelect";
 import {
   useDeferredValue,
@@ -28,7 +29,7 @@ import {
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
-const skuLabel = (sku: Sku) => `${sku.sku} — ${sku.itemDescription}`;
+const skuLabel = skuItemLabel;
 
 const matchingSkus = (skus: Sku[], query: string) => {
   const search = query.trim().toLowerCase();
@@ -38,7 +39,8 @@ const matchingSkus = (skus: Sku[], query: string) => {
     .flatMap((sku) => {
       const code = sku.sku.toLowerCase();
       const description = sku.itemDescription.toLowerCase();
-      const searchable = `${code} ${description}`;
+      const searchable =
+        `${code} ${description} ${sku.model ?? ""}`.toLowerCase();
       let rank = Number.POSITIVE_INFINITY;
       if (code === search || skuLabel(sku).toLowerCase() === search) rank = 0;
       else if (code.startsWith(search)) rank = 1;
@@ -200,6 +202,11 @@ export const ReceivingPage = () => {
   const selectedOrder = options.find(
     (item) => item.orderLineId === orderLineId,
   );
+  const canCloseSupplierRequest = Boolean(
+    selectedOrder &&
+    selectedOrder.line.supplierRequestStatus &&
+    selectedOrder.line.supplierRequestStatus !== "RECEIVED",
+  );
   const selectedSupplier = suppliers.find(
     (item) => item.number === supplierNumber,
   );
@@ -228,16 +235,18 @@ export const ReceivingPage = () => {
             }
           : {}),
         markSupplierRequestReceived:
-          Boolean(selectedOrder) && markRequestReceived,
+          canCloseSupplierRequest && markRequestReceived,
         sendDeliveryConfirmation:
-          Boolean(selectedOrder) &&
+          canCloseSupplierRequest &&
           markRequestReceived &&
           sendDeliveryConfirmation,
       });
       setRecent((items) => [receipt, ...items].slice(0, 20));
       setQuantity(0);
       setNotes("");
-      setMessage(`${receipt.receiptId} received into unpacked inventory.`);
+      setMessage(
+        `${receipt.receiptId}: ${skuItemLabel(receipt)} received into unpacked inventory.`,
+      );
     } catch (error) {
       setMessage(apiErrorMessage(error));
     } finally {
@@ -323,7 +332,11 @@ export const ReceivingPage = () => {
                         onClick={() => chooseSku(item)}
                       >
                         <strong>{item.sku}</strong>
-                        <span>{item.itemDescription}</span>
+                        <span>
+                          {[item.itemDescription, item.model]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </button>
                     ))}
                     {skuMatches.length === 0 && (
@@ -406,7 +419,7 @@ export const ReceivingPage = () => {
             <div className="selected-item-line">
               {selectedSku ? (
                 <>
-                  <strong>{selectedSku.itemDescription}</strong>
+                  <strong>{skuItemLabel(selectedSku)}</strong>
                   <span>{selectedSku.unit}</span>
                 </>
               ) : (
@@ -500,7 +513,7 @@ export const ReceivingPage = () => {
                 ))}
               </select>
             </label>
-            {selectedOrder && (
+            {canCloseSupplierRequest && (
               <label className="check-label">
                 <input
                   type="checkbox"
@@ -514,7 +527,7 @@ export const ReceivingPage = () => {
                 Mark linked supplier request received
               </label>
             )}
-            {selectedOrder && markRequestReceived && (
+            {canCloseSupplierRequest && markRequestReceived && (
               <label className="check-label">
                 <input
                   type="checkbox"
@@ -575,14 +588,25 @@ export const ReceivingPage = () => {
                 <span>{receipt.date}</span>
                 <span>
                   <strong>{receipt.sku}</strong>
-                  <small>{receipt.itemDescription}</small>
+                  <small>
+                    {[receipt.itemDescription, receipt.model]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
                 </span>
                 <span>
                   {receipt.quantityReceived} {receipt.unit}
                 </span>
                 <span>{receipt.supplier}</span>
                 <span>{receipt.warehouseLocation || "—"}</span>
-                <span>{receipt.orderId ?? "General"}</span>
+                <span>
+                  {receipt.orderId
+                    ? orderLabel({
+                        orderId: receipt.orderId,
+                        customerName: receipt.customerName,
+                      })
+                    : "General"}
+                </span>
               </div>
             ))}
             {recent.length === 0 && (

@@ -35,12 +35,10 @@ See `HELP.md` for exact routes and the action available on each page.
 
 ## Suggested action order
 
-1. If packed available quantity covers the remaining requirement, suggest reservation.
-2. If an active supplier request already covers a shortfall, show its supplier/request state rather than opening a duplicate request.
-3. Otherwise, if unpacked quantity can cover the gap, suggest packing/QA.
-4. If stock cannot cover the gap, suggest a supplier request.
-5. Receiving remains an explicit alternative while demand remains.
-6. Once every active line is fully reserved, permit shipment completion.
+1. Reserve when packed availability covers the remaining demand.
+2. When total on-hand stock is insufficient, offer **Receive material** first. Offer **Start packing** when some unpacked stock is available.
+3. When stock covers the remaining demand, offer packing or reservation as applicable. Stock already in QA stays unavailable until packing finishes.
+4. Review supplier shortfalls from the order-level action. Track supplier requests separately from receipt eligibility.
 
 The dashboard ranks unsent drafts and due follow-ups before active packing, incomplete SKU metadata, ready-to-ship orders, supplier shortfalls, packing needs, and stock ready to reserve.
 

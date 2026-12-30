@@ -1,3 +1,4 @@
+import { skuItemLabel, orderLabel } from "@kv-infra/shared";
 import {
   dashboardSchema,
   hasMissingSkuPackingDetails,
@@ -46,6 +47,10 @@ export class DashboardService {
       this.receiving.recent(6),
       this.skus.list(),
     ]);
+    const skuModels = new Map(skus.map(({ sku, model }) => [sku, model]));
+    const orderNames = new Map(
+      orders.map(({ orderId, customerName }) => [orderId, customerName]),
+    );
     const pendingOrders = orders.filter((order) => order.status === "PENDING");
     const completedOrders = orders.filter(
       (order) => order.status === "COMPLETED",
@@ -97,8 +102,8 @@ export class DashboardService {
     activePacking.slice(0, 3).forEach((session) =>
       actions.push({
         id: `finish-${session.packingId}`,
-        title: `Finish packing ${session.sku}`,
-        detail: `${session.quantityTaken} ${session.unit} is currently in QA${session.orderId ? ` for ${session.orderId}` : ""}.`,
+        title: `Finish packing ${skuItemLabel({ ...session, model: skuModels.get(session.sku) })}`,
+        detail: `${session.quantityTaken} ${session.unit} is currently in QA${session.orderId ? ` for ${orderLabel({ orderId: session.orderId, customerName: orderNames.get(session.orderId) })}` : ""}.`,
         href: `/packing/${encodeURIComponent(session.packingId)}/finish`,
         tone: "ATTENTION",
       }),
@@ -109,7 +114,7 @@ export class DashboardService {
       .forEach((sku) =>
         actions.push({
           id: `fill-sku-${sku.sku}`,
-          title: `Fill missing values for ${sku.sku} · ${sku.itemDescription}`,
+          title: `Fill missing values for ${skuItemLabel(sku)}`,
           detail: "Packing quantity, weight, or dimensions are missing.",
           href: `/skus?sku=${encodeURIComponent(sku.sku)}`,
           tone: "ATTENTION",
@@ -137,8 +142,21 @@ export class DashboardService {
       .forEach((order) =>
         actions.push({
           id: `supplier-${order.orderId}`,
-          title: `Request supplier stock for ${order.customerName}`,
-          detail: "One or more order lines have an unrequested shortfall.",
+          title: `Request supplier stock for ${orderLabel(order)}`,
+          detail: order.items
+            .filter(
+              (line) =>
+                line.stockStatus === "NEEDS_SUPPLIER" &&
+                (!line.supplierRequestStatus ||
+                  line.supplierRequestStatus === "RECEIVED"),
+            )
+            .map((line) =>
+              skuItemLabel({
+                ...line,
+                model: line.model ?? skuModels.get(line.sku),
+              }),
+            )
+            .join("; "),
           href: `/supplier-requests/group?orderId=${encodeURIComponent(order.orderId)}`,
           tone: "ATTENTION",
         }),
@@ -146,15 +164,17 @@ export class DashboardService {
     pendingOrders
       .flatMap((order) =>
         order.items.flatMap((line) =>
-          line.stockStatus === "NEEDS_PACKING" ? [{ order, line }] : [],
+          line.stockStatus === "NEEDS_PACKING" && line.unpackedQuantity > 0
+            ? [{ order, line }]
+            : [],
         ),
       )
       .slice(0, 3)
       .forEach(({ order, line }) =>
         actions.push({
           id: `pack-${line.orderLineId}`,
-          title: `Pack ${line.itemDescription}`,
-          detail: `${line.unpackedQuantity} ${line.unit} is unpacked for ${order.orderId}.`,
+          title: `Pack ${skuItemLabel({ ...line, model: line.model ?? skuModels.get(line.sku) })}`,
+          detail: `${line.unpackedQuantity} ${line.unit} is unpacked for ${orderLabel(order)}.`,
           href: `/packing/start?sku=${encodeURIComponent(line.sku)}&orderId=${encodeURIComponent(order.orderId)}&orderLineId=${encodeURIComponent(line.orderLineId)}`,
           tone: "ATTENTION",
         }),
@@ -171,8 +191,8 @@ export class DashboardService {
       .forEach(({ order, line }) =>
         actions.push({
           id: `reserve-${line.orderLineId}`,
-          title: `Reserve stock for ${order.customerName}`,
-          detail: `${line.remainingQuantity} ${line.unit} of ${line.itemDescription} is ready.`,
+          title: `Reserve stock for ${orderLabel(order)}`,
+          detail: `${line.remainingQuantity} ${line.unit} of ${skuItemLabel(line)} is ready.`,
           href: `/orders/${encodeURIComponent(order.orderId)}`,
           tone: "READY",
         }),
@@ -191,7 +211,7 @@ export class DashboardService {
         id: receipt.receiptId,
         kind: "RECEIVING" as const,
         date: receipt.date,
-        title: `Received ${receipt.itemDescription}`,
+        title: `Received ${skuItemLabel({ ...receipt, model: skuModels.get(receipt.sku) })}`,
         detail: `${receipt.quantityReceived} ${receipt.unit} from ${receipt.supplier}`,
         href: "/receiving",
       })),
@@ -201,8 +221,8 @@ export class DashboardService {
         date: session.date,
         title:
           session.status === "FINISHED"
-            ? `Packed ${session.itemDescription}`
-            : `Started packing ${session.itemDescription}`,
+            ? `Packed ${skuItemLabel({ ...session, model: skuModels.get(session.sku) })}`
+            : `Started packing ${skuItemLabel({ ...session, model: skuModels.get(session.sku) })}`,
         detail:
           session.status === "FINISHED"
             ? `${session.goodQuantity} ${session.unit} passed QA`

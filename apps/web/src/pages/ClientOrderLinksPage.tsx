@@ -133,7 +133,9 @@ export const ClientOrderLinksPage = () => {
               >
                 {link.status}
               </span>
-              <span>{link.orderId ?? "—"}</span>
+              <span>
+                {link.orderId ? `${link.customerName} · ${link.orderId}` : "—"}
+              </span>
               <span>{new Date(link.createdAt).toLocaleDateString()}</span>
               <div className="client-link-actions">
                 {(link.status === "OPEN" || link.status === "SUBMITTED") && (

@@ -73,6 +73,63 @@ describe("ReceivingService", () => {
     });
   });
 
+  it("links an externally arranged delivery without closing a supplier request", async () => {
+    const repository = new FakeReceivingRepository();
+    const orderId = "ORD-2026-0001";
+    const orderLineId = "ORD-2026-0001-L001";
+    let lineUpdate: unknown[] | undefined;
+    const service = new ReceivingService(
+      repository,
+      { list: async () => [inventory], update: async () => undefined },
+      {
+        list: async () =>
+          [
+            {
+              orderId,
+              customerName: "Test customer",
+              status: "PENDING",
+              items: [
+                {
+                  sku: inventory.sku,
+                  orderLineId,
+                  remainingQuantity: 100,
+                  supplierRequestStatus: null,
+                  model: "Test model",
+                },
+              ],
+            },
+          ] as Awaited<
+            ReturnType<
+              import("../orders/order.service.js").OrderService["list"]
+            >
+          >,
+        markLineReceived: async (...args) => {
+          lineUpdate = args;
+        },
+      },
+    );
+    const result = await service.create({
+      date: "2026-08-04",
+      sku: inventory.sku,
+      quantityReceived: 10,
+      supplier: "Supplier A",
+      receivedBy: "Operator",
+      orderId,
+      orderLineId,
+    });
+    expect(result).toMatchObject({
+      orderId,
+      orderLineId,
+      customerName: "Test customer",
+      model: "Test model",
+    });
+    expect(lineUpdate).toEqual([orderId, orderLineId, false]);
+    expect(repository.savedInventory).toMatchObject({
+      unpackedQuantity: 30,
+      totalAssigned: 0,
+    });
+  });
+
   it("increments receipt IDs within a year", () => {
     expect(
       generateNextReceiptId(2026, ["REC-2025-0099", "REC-2026-0010"]),

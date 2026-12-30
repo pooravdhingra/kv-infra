@@ -7,6 +7,7 @@ const optionalSheetText = z.string().nullable();
 export const inventoryItemSchema = z.object({
   sku: skuCodeSchema,
   itemDescription: z.string(),
+  model: z.string().optional(),
   quantityPerCarton: z.number().nonnegative(),
   unit: z.enum(skuUnits),
   unpackedQuantity: z.number().nonnegative(),

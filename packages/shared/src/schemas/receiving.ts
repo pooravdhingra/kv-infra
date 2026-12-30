@@ -38,6 +38,8 @@ export const receiptSchema = z.object({
   date: z.string().date(),
   sku: skuCodeSchema,
   itemDescription: z.string(),
+  model: z.string().optional(),
+  customerName: z.string().optional(),
   quantityReceived: z.number().positive(),
   unit: z.enum(skuUnits),
   supplier: z.string(),

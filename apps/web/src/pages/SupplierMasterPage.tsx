@@ -1,3 +1,4 @@
+import { skuItemLabel } from "@kv-infra/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Sku, Supplier } from "@kv-infra/shared";
 import {
@@ -122,7 +123,14 @@ export const SupplierMasterPage = () => {
                     >
                       <td>
                         <strong>{supplier.sku}</strong>
-                        <small>{supplier.itemDescription}</small>
+                        <small>
+                          {[
+                            supplier.itemDescription,
+                            skus.find((sku) => sku.sku === supplier.sku)?.model,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
                       </td>
                       <td>{supplier.name}</td>
                       <td>{supplier.number}</td>
@@ -158,7 +166,11 @@ export const SupplierMasterPage = () => {
             </div>
           )}
         </section>
-        <form className="sku-form supplier-master-form" onSubmit={submit}>
+        <form
+          className="sku-form supplier-master-form"
+          autoComplete="off"
+          onSubmit={submit}
+        >
           <h2>{original ? "Edit supplier" : "Add supplier"}</h2>
           <label>
             SKU
@@ -173,7 +185,7 @@ export const SupplierMasterPage = () => {
               <option value="">Select an active SKU</option>
               {skus.map((sku) => (
                 <option key={sku.sku} value={sku.sku}>
-                  {sku.sku} — {sku.itemDescription}
+                  {skuItemLabel(sku)}
                 </option>
               ))}
             </select>
@@ -194,6 +206,8 @@ export const SupplierMasterPage = () => {
             <input
               required
               type="tel"
+              name="supplier-phone"
+              autoComplete="tel"
               maxLength={30}
               value={form.number}
               onChange={(event) =>
@@ -206,6 +220,8 @@ export const SupplierMasterPage = () => {
             <input
               required
               type="number"
+              name="supplier-sort-rank"
+              autoComplete="off"
               min="1"
               step="1"
               value={form.priority}

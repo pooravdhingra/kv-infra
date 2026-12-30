@@ -1,3 +1,4 @@
+import { skuItemLabel } from "@kv-infra/shared";
 import { useEffect, useState } from "react";
 import type {
   Allocation,
@@ -27,8 +28,6 @@ const statusLabel = {
 const actionLabel: Record<OrderAction, string> = {
   RESERVE_STOCK: "Reserve stock",
   START_PACKING: "Start packing",
-  REQUEST_SUPPLIER: "Supplier shortfall",
-  MARK_RECEIVED: "Mark received",
   RECEIVE_MATERIAL: "Receive material",
   NO_ACTION: "Ready",
 };
@@ -40,8 +39,7 @@ const actionHref = (action: OrderAction, orderId: string, line: OrderLine) => {
     orderLineId: line.orderLineId,
   });
   if (action === "START_PACKING") return `/packing/start?${params}`;
-  if (action === "MARK_RECEIVED" || action === "RECEIVE_MATERIAL")
-    return `/receiving?${params}`;
+  if (action === "RECEIVE_MATERIAL") return `/receiving?${params}`;
   return null;
 };
 
@@ -150,6 +148,7 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
 
   const supplierShortfallLines = order.items.filter(
     (item) =>
+      item.stockStatus === "NEEDS_SUPPLIER" &&
       item.shortfallQuantity > 0 &&
       (!item.supplierRequestStatus ||
         item.supplierRequestStatus === "RECEIVED"),
@@ -163,6 +162,7 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
       <div className="page-title-row detail-title">
         <div>
           <h1>{order.customerName}</h1>
+          <p>{order.orderId}</p>
         </div>
         <div className="detail-title-actions">
           {order.status === "COMPLETED" ? (
@@ -281,7 +281,9 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
           <div className="order-stock-row" role="row" key={line.orderLineId}>
             <span>
               <strong>{line.sku}</strong>
-              <small>{line.itemDescription}</small>
+              <small>
+                {[line.itemDescription, line.model].filter(Boolean).join(" · ")}
+              </small>
             </span>
             <span>
               {line.totalQuantity} {line.unit}
@@ -294,73 +296,93 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
               {statusLabel[line.stockStatus]}
             </span>
             <span className="line-actions">
-              {actionHref(line.suggestedAction, order.orderId, line) ? (
-                <a
-                  className="primary-button compact-action"
-                  href={actionHref(line.suggestedAction, order.orderId, line)!}
-                >
-                  {actionLabel[line.suggestedAction]}
-                </a>
-              ) : (
-                <span className="action-state">
-                  {actionLabel[line.suggestedAction]}
-                </span>
-              )}
-              {line.alternativeActions
-                .filter(
-                  (action) =>
-                    action !== "NO_ACTION" && action !== "REQUEST_SUPPLIER",
-                )
-                .slice(0, 2)
-                .map((action) => {
-                  const href = actionHref(action, order.orderId, line);
-                  return href ? (
-                    <a className="alternative-action" href={href} key={action}>
-                      {actionLabel[action]}
+              {order.status === "PENDING" && (
+                <>
+                  {actionHref(line.suggestedAction, order.orderId, line) ? (
+                    <a
+                      className="primary-button compact-action"
+                      href={actionHref(
+                        line.suggestedAction,
+                        order.orderId,
+                        line,
+                      )!}
+                    >
+                      {actionLabel[line.suggestedAction]}
                     </a>
                   ) : (
-                    <span
-                      className="alternative-action is-disabled"
-                      key={action}
-                    >
-                      {actionLabel[action]}
+                    <span className="action-state">
+                      {line.suggestedAction === "NO_ACTION" &&
+                      line.remainingQuantity > 0
+                        ? "In packing"
+                        : actionLabel[line.suggestedAction]}
                     </span>
-                  );
-                })}
-              {line.availableQuantity > 0 && line.remainingQuantity > 0 && (
-                <span className="allocation-controls">
-                  <input
-                    aria-label={`Reserve quantity for ${line.sku}`}
-                    type="number"
-                    min="0.000001"
-                    max={Math.min(
-                      line.availableQuantity,
-                      line.remainingQuantity,
-                    )}
-                    step="any"
-                    value={
-                      allocationDrafts[line.orderLineId] ??
-                      Math.min(line.availableQuantity, line.remainingQuantity)
-                    }
-                    onChange={(event) =>
-                      setAllocationDrafts((current) => ({
-                        ...current,
-                        [line.orderLineId]: event.target.valueAsNumber || 0,
-                      }))
-                    }
-                  />
-                  <button
-                    className="primary-button compact-action"
-                    aria-busy={mutating === line.orderLineId}
-                    disabled={
-                      Boolean(mutating) ||
-                      (allocationDrafts[line.orderLineId] ?? 1) <= 0
-                    }
-                    onClick={() => void reserve(line)}
-                  >
-                    {mutating === line.orderLineId ? "Reserving…" : "Reserve"}
-                  </button>
-                </span>
+                  )}
+                  {line.alternativeActions
+                    .filter(
+                      (action) =>
+                        action !== "NO_ACTION" && action !== "RESERVE_STOCK",
+                    )
+                    .slice(0, 2)
+                    .map((action) => {
+                      const href = actionHref(action, order.orderId, line);
+                      return href ? (
+                        <a
+                          className="alternative-action"
+                          href={href}
+                          key={action}
+                        >
+                          {actionLabel[action]}
+                        </a>
+                      ) : (
+                        <span
+                          className="alternative-action is-disabled"
+                          key={action}
+                        >
+                          {actionLabel[action]}
+                        </span>
+                      );
+                    })}
+                  {line.availableQuantity > 0 && line.remainingQuantity > 0 && (
+                    <span className="allocation-controls">
+                      <input
+                        aria-label={`Reserve quantity for ${skuItemLabel(line)}`}
+                        type="number"
+                        min="0.000001"
+                        max={Math.min(
+                          line.availableQuantity,
+                          line.remainingQuantity,
+                        )}
+                        step="any"
+                        value={
+                          allocationDrafts[line.orderLineId] ??
+                          Math.min(
+                            line.availableQuantity,
+                            line.remainingQuantity,
+                          )
+                        }
+                        onChange={(event) =>
+                          setAllocationDrafts((current) => ({
+                            ...current,
+                            [line.orderLineId]: event.target.valueAsNumber || 0,
+                          }))
+                        }
+                      />
+                      <button
+                        className="primary-button compact-action"
+                        aria-busy={mutating === line.orderLineId}
+                        disabled={
+                          Boolean(mutating) ||
+                          (allocationDrafts[line.orderLineId] ?? 1) <= 0
+                        }
+                        onClick={() => void reserve(line)}
+                      >
+                        {mutating === line.orderLineId
+                          ? "Reserving…"
+                          : "Reserve"}
+                      </button>
+                    </span>
+                  )}
+                </>
               )}
             </span>
           </div>
@@ -387,7 +409,15 @@ export const OrderDetailPage = ({ orderId }: { orderId: string }) => {
             <strong>{allocation.allocationId}</strong>
             <span>
               <strong>{allocation.sku}</strong>
-              <small>{allocation.itemDescription}</small>
+              <small>
+                {[
+                  allocation.itemDescription,
+                  order.items.find((item) => item.sku === allocation.sku)
+                    ?.model,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
             </span>
             <span>
               {allocation.quantityAssigned} {allocation.unit}

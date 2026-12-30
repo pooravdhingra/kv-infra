@@ -69,10 +69,11 @@ export class SupplierRequestService {
     const now = this.now().toISOString();
     const orderMap = new Map(orders.map((order) => [order.orderId, order]));
     return records.map((record) => {
-      const line = orderMap
-        .get(record.orderId)
-        ?.items.find((item) => item.orderLineId === record.orderLineId);
-      if (!line)
+      const order = orderMap.get(record.orderId);
+      const line = order?.items.find(
+        (item) => item.orderLineId === record.orderLineId,
+      );
+      if (!order || !line)
         throw new AppError(
           409,
           "SUPPLIER_REQUEST_ORDER_MISSING",
@@ -80,11 +81,11 @@ export class SupplierRequestService {
         );
       return supplierRequestSchema.parse({
         ...record,
-        orderPending: orderMap.get(record.orderId)?.status === "PENDING",
+        customerName: order.customerName,
+        model: line.model,
+        orderPending: order.status === "PENDING",
         unit: line.unit,
-        followUpDue:
-          orderMap.get(record.orderId)?.status !== "COMPLETED" &&
-          isDue(record, now),
+        followUpDue: order.status !== "COMPLETED" && isDue(record, now),
       });
     });
   }
@@ -178,6 +179,8 @@ export class SupplierRequestService {
             `Order line ${request.orderLineId} was not found`,
           );
         if (
+          line.stockStatus === "READY_TO_RESERVE" ||
+          line.stockStatus === "NEEDS_PACKING" ||
           line.shortfallQuantity <= 0 ||
           request.quantity > line.shortfallQuantity
         )
@@ -274,6 +277,8 @@ export class SupplierRequestService {
               initialOrderMessage([
                 {
                   itemDescription: line.itemDescription,
+                  model: line.model,
+                  sku: line.sku,
                   quantity: request.quantity,
                   unit: line.unit,
                 },
@@ -290,6 +295,8 @@ export class SupplierRequestService {
           supplierRequestSchema.parse({
             ...record,
             unit: group[index]!.line.unit,
+            customerName: group[index]!.order.customerName,
+            model: group[index]!.line.model,
             followUpDue: false,
             orderPending: true,
           }),
