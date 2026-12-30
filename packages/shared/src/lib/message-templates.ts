@@ -44,9 +44,59 @@ export const combineInitialOrderMessages = (
   messages: Array<{ messageBody: string; item: SupplierMessageItem }>,
 ) => {
   if (messages.length === 1) return messages[0]!.messageBody;
-  const lines = messages.flatMap(({ messageBody, item }) =>
-    editableItemLines(messageBody, item),
-  );
+  const groups = new Map<string | number, typeof messages>();
+  messages.forEach((entry, index) => {
+    const key = entry.item.sku
+      ? `${entry.item.sku.trim().toUpperCase()}\u0000${entry.item.unit.trim().toLowerCase()}`
+      : index;
+    const group = groups.get(key) ?? [];
+    group.push(entry);
+    groups.set(key, group);
+  });
+  const lines = [...groups.values()].flatMap((group) => {
+    const first = group[0]!;
+    if (group.length === 1)
+      return editableItemLines(first.messageBody, first.item);
+
+    const item = {
+      ...first.item,
+      model: group.find(({ item }) => item.model)?.item.model,
+      quantity: group.reduce((total, entry) => total + entry.item.quantity, 0),
+    };
+    const edits = group.flatMap(({ messageBody, item }) => {
+      if (
+        !messageBody.trim() ||
+        messageBody === initialOrderMessage([item]) ||
+        messageBody ===
+          initialOrderMessage([
+            {
+              itemDescription: item.itemDescription,
+              quantity: item.quantity,
+              unit: item.unit,
+            },
+          ])
+      )
+        return [];
+      const bases = [messageItemLabel(item), item.itemDescription].map(
+        (label) =>
+          `${label.toUpperCase()} - ${quantityLabel(item.quantity)} ${item.unit.toUpperCase()}`,
+      );
+      return editableItemLines(messageBody, item)
+        .map((line) => {
+          const base = bases.find((candidate) =>
+            line.toUpperCase().startsWith(`${candidate} `),
+          );
+          return base ? line.slice(base.length).trim() : line;
+        })
+        .filter(Boolean);
+    });
+    const note = edits.length
+      ? ` (order-line notes: ${[...new Set(edits)].join("; ")})`
+      : "";
+    return [
+      `${messageItemLabel(item).toUpperCase()} - ${quantityLabel(item.quantity)} ${item.unit.toUpperCase()}${note}`,
+    ];
+  });
   return `Hello Bhaiya, how are you? Please note new order:\n\n${lines
     .map((line, index) => `${index + 1}. ${line}`)
     .join("\n")}\n\nKab tak bhijva sakte ho?`;
