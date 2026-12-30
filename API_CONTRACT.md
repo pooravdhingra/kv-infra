@@ -1,5 +1,7 @@
 # API contract
 
+Authenticated packaging endpoints: `GET /api/packaging` lists sizes and stock; `POST /api/packaging` adds a size (`kind`, `length`, `breadth`, `height`, with `null` height for Poly); `POST /api/packaging/:id/adjust` accepts `delta`, `reason`, and a UUID `operationId`. Packing finish accepts optional `packagingUsage: [{ materialId, quantity }]` with distinct sizes and positive whole quantities. Insufficient stock returns a conflict without committing the finish.
+
 This contract reflects API version `0.11.0`. All endpoints use JSON under `/api`. Successful responses use `{ "data": ... }`; failures use `{ "error": { "code": "...", "message": "...", "details"?: ... } }`.
 
 Append-producing order creation, receiving, packing, allocation/cancellation, and supplier-request endpoints accept an `Idempotency-Key` header. Their current duplicate guards are process-local; they protect ordinary client retries during one API process lifetime but are not a durable cross-restart idempotency store.

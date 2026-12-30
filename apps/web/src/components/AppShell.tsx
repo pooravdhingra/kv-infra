@@ -10,6 +10,7 @@ const links = [
   ["/receiving", "Receive"],
   ["/packing", "Packing"],
   ["/inventory", "Inventory"],
+  ["/packaging-materials", "Packaging Materials"],
   ["/supplier-requests", "Suppliers"],
   ["/settings", "Settings"],
 ] as const;

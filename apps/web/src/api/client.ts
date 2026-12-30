@@ -47,6 +47,11 @@ import {
   type PublicOrderSubmission,
 } from "@kv-infra/shared";
 import axios, { AxiosError } from "axios";
+import {
+  packagingMaterialSchema,
+  type PackagingSize,
+  type PackagingAdjustment,
+} from "@kv-infra/shared";
 
 import { isAuthSessionExpired } from "../lib/auth-session";
 
@@ -55,6 +60,21 @@ export const api = axios.create({
   timeout: 60_000,
   withCredentials: true,
 });
+
+export const listPackaging = async () =>
+  packagingMaterialSchema
+    .array()
+    .parse((await api.get("/packaging")).data.data);
+export const createPackaging = async (size: PackagingSize) =>
+  packagingMaterialSchema.parse((await api.post("/packaging", size)).data.data);
+export const adjustPackaging = async (
+  id: string,
+  adjustment: PackagingAdjustment,
+) =>
+  packagingMaterialSchema.parse(
+    (await api.post(`/packaging/${encodeURIComponent(id)}/adjust`, adjustment))
+      .data.data,
+  );
 
 api.interceptors.response.use(
   (response) => response,

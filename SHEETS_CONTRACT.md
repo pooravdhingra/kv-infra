@@ -48,6 +48,18 @@ Exactly one active row per SKU. Unpacked and in-packing stock never contribute t
 
 `PACKED TOTAL QTY = PACKED CTNS × QTY / CARTON`. `AVAILABLE QTY = PACKED TOTAL QTY − TOTAL ASSIGNED`. Both are written as visible formulas, while the API independently recalculates and validates them before returning data. A provisional SKU may have `QTY / CARTON = 0`; it can be ordered by direct `T-QTY`, but it cannot produce complete packed cartons until a positive carton quantity is recorded. Manual corrections use deltas, cannot make any stock bucket negative, and append the operator-entered reason to `NOTES` rather than deleting history.
 
+## PACKAGING INVENTORY
+
+`MATERIAL ID`, `TYPE`, `LENGTH`, `BREADTH`, `HEIGHT`, `STOCK`
+
+Separate from SKU inventory in the master workbook. One row per unique type and dimensions with a stable UUID. `TYPE` is `Carton`, `Box`, or `Poly`. Dimensions are positive inches. Poly leaves height blank. Stock starts at zero and counts whole pieces. The app creates this tab and Packaging Movements on first access.
+
+## PACKAGING MOVEMENTS
+
+`OPERATION ID`, `TIMESTAMP`, `MATERIAL ID`, `DELTA`, `REASON`, `PACKING ID`
+
+Append-only. Manual adjustments are signed whole pieces with a reason and a retry-safe operation ID. Packing usage records negative deltas with the packing ID. All usage and stock changes are written in the same master-workbook batch as QA completion. Blank usage writes nothing to these tabs. Rejected deductions do not change packaging stock. Use the app for edits to keep balances and movements in sync.
+
 ## RECEIVING LOG
 
 `RECEIPT ID`, `DATE`, `SKU`, `ITEM DESCRIPTION`, `QTY RECEIVED`, `UNIT`, `SUPPLIER`, `WAREHOUSE LOCATION`, `RECEIVED BY`, `NOTES`, `ITEM CHECK STATUS`, `ORDER ID`, `ORDER LINE ID`

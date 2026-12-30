@@ -3,6 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   hasMissingSkuPackingDetails,
   missingSkuPackingFields,
+  packagingLabel,
+  type PackagingMaterial,
   type PackingSession,
   type Sku,
   type SkuPackingNumericField,
@@ -13,6 +15,7 @@ import {
   finishPacking,
   getSku,
   listPacking,
+  listPackaging,
   updateSku,
 } from "../api/client";
 
@@ -55,6 +58,18 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [materials, setMaterials] = useState<PackagingMaterial[]>([]);
+  const [usage, setUsage] = useState<Record<string, string>>({});
+  const [usageStatus, setUsageStatus] = useState("not-loaded");
+  const loadMaterials = () => {
+    setUsageStatus("loading");
+    void listPackaging()
+      .then((data) => {
+        setMaterials(data);
+        setUsageStatus("ready");
+      })
+      .catch(() => setUsageStatus("failed"));
+  };
 
   useEffect(() => {
     void listPacking()
@@ -127,6 +142,11 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
         defectiveQuantity,
         shortQuantity,
         leftUnpackedQuantity,
+        packagingUsage: materials.flatMap(({ id }) =>
+          Number(usage[id]) > 0
+            ? [{ materialId: id, quantity: Number(usage[id]) }]
+            : [],
+        ),
         notes,
       });
       window.location.assign("/packing");
@@ -299,6 +319,52 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
           <span>Quantity remaining to account for</span>
           <strong>{unaccounted}</strong>
         </div>
+        <fieldset className="packing-dimensions-panel">
+          <legend>Packaging used (optional)</legend>
+          <p>
+            Enter pieces used by size. Leave blank to finish without deducting
+            packaging stock.
+          </p>
+          {usageStatus !== "ready" ? (
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={usageStatus === "loading"}
+              onClick={loadMaterials}
+            >
+              {usageStatus === "loading"
+                ? "Loading sizes…"
+                : usageStatus === "failed"
+                  ? "Could not load sizes · Retry"
+                  : "Record packaging usage"}
+            </button>
+          ) : materials.length ? (
+            <div className="form-grid">
+              {materials.map((item) => (
+                <label key={item.id}>
+                  {packagingLabel(item)} ({item.stock} in stock)
+                  <input
+                    type="number"
+                    min="0"
+                    max={item.stock}
+                    step="1"
+                    placeholder="0"
+                    value={usage[item.id] ?? ""}
+                    onChange={(event) => {
+                      const quantity = event.target.value;
+                      setUsage((current) => ({
+                        ...current,
+                        [item.id]: quantity,
+                      }));
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p>No sizes yet. Add them in Packaging Materials.</p>
+          )}
+        </fieldset>
         <label>
           Notes
           <textarea

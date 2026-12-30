@@ -2,6 +2,7 @@ import { ORDER_ALLOCATION_HEADERS, QA_LOG_HEADERS } from "@kv-infra/shared";
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../lib/app-error.js";
+import type { PackagingWrite } from "./packaging.service.js";
 import {
   inventoryRecordValues,
   type InventorySourceRecord,
@@ -58,6 +59,7 @@ export interface PackingRepository {
     eventRow: unknown[],
     inventory: InventorySourceRecord,
     allocationRow?: unknown[],
+    packagingWrites?: PackagingWrite[],
   ): Promise<void>;
   appendEvents(eventRows: unknown[][]): Promise<void>;
 }
@@ -148,12 +150,14 @@ export class GoogleSheetsPackingRepository implements PackingRepository {
     eventRow: unknown[],
     inventory: InventorySourceRecord,
     allocationRow?: unknown[],
+    packagingWrites: PackagingWrite[] = [],
   ) {
     const [qa, allocations] = await Promise.all([
       this.qaRows(),
       allocationRow ? this.allocationRows() : Promise.resolve([]),
     ]);
     await this.sheets.batchUpdateRanges(spreadsheetId(), [
+      ...packagingWrites,
       this.inventoryUpdate(inventory),
       {
         range: `${quote(env.QA_LOG_SHEET_NAME)}!A${qa.length + 1}`,
