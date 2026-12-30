@@ -35,6 +35,8 @@ export const packingSessionSchema = z.object({
   date: z.string().date(),
   sku: skuCodeSchema,
   itemDescription: z.string(),
+  model: z.string().optional(),
+  customerName: z.string().optional(),
   unit: z.enum(skuUnits),
   quantityPerCarton: z.number().nonnegative(),
   quantityTaken: z.number().positive(),
@@ -57,6 +59,7 @@ export const packingListResponseSchema = z.object({
       z.object({
         sku: skuCodeSchema,
         itemDescription: z.string(),
+        model: z.string().optional(),
         unit: z.enum(skuUnits),
         unpackedQuantity: z.number().positive(),
       }),

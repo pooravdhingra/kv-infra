@@ -1,3 +1,8 @@
+import {
+  orderLabel,
+  skuItemLabel,
+  initialOrderMessage,
+} from "@kv-infra/shared";
 import { useEffect, useState } from "react";
 import {
   combineInitialOrderMessages,
@@ -70,6 +75,8 @@ export const SupplierRequestsPage = () => {
   }
   const item = (request: SupplierRequest) => ({
     itemDescription: request.itemDescription,
+    model: request.model,
+    sku: request.sku,
     quantity: request.shortfallQuantity,
     unit: request.unit,
   });
@@ -78,10 +85,23 @@ export const SupplierRequestsPage = () => {
       request: group[0]!,
       label: "Initial request",
       lineCount: group.length,
-      orderIds: [...new Set(group.map((request) => request.orderId))],
+      orders: [
+        ...new Map(group.map((request) => [request.orderId, request])).values(),
+      ],
       body: combineInitialOrderMessages(
         group.map((request) => ({
-          messageBody: request.messageBody,
+          messageBody:
+            request.model &&
+            request.messageBody ===
+              initialOrderMessage([
+                {
+                  itemDescription: request.itemDescription,
+                  quantity: request.shortfallQuantity,
+                  unit: request.unit,
+                },
+              ])
+              ? initialOrderMessage([item(request)])
+              : request.messageBody,
           item: item(request),
         })),
       ),
@@ -96,7 +116,7 @@ export const SupplierRequestsPage = () => {
         request,
         label: "Follow-up due",
         lineCount: 1,
-        orderIds: [request.orderId],
+        orders: [request],
         body: followUpMessage([item(request)]),
         input: {
           kind: "follow-up",
@@ -109,8 +129,8 @@ export const SupplierRequestsPage = () => {
         request,
         label: "Delivery confirmation",
         lineCount: 1,
-        orderIds: [request.orderId],
-        body: "Hello Bhaiya, material receive ho gaya. Thank you.",
+        orders: [request],
+        body: `Hello Bhaiya, material receive ho gaya: ${skuItemLabel(request)}. Thank you.`,
         input: { kind: "delivery" } satisfies RecordSupplierMessage,
       })),
   ];
@@ -144,14 +164,14 @@ export const SupplierRequestsPage = () => {
           )
         )}
         <div className="supplier-draft-grid">
-          {queue.map(({ request, label, body, input, lineCount, orderIds }) => {
+          {queue.map(({ request, label, body, input, lineCount, orders }) => {
             const key = JSON.stringify([request.requestId, input, body]);
             return (
               <MessageDraft
                 key={key}
                 label={label}
                 lineCount={lineCount}
-                orderIds={orderIds}
+                orders={orders}
                 request={request}
                 body={body}
                 busy={Boolean(busy)}
@@ -207,11 +227,15 @@ export const SupplierRequestsPage = () => {
           >
             <span>
               <strong>{request.requestId}</strong>
-              <a href={`/orders/${request.orderId}`}>{request.orderId}</a>
+              <a href={`/orders/${request.orderId}`}>{orderLabel(request)}</a>
             </span>
             <span>
               <strong>{request.sku}</strong>
-              <small>{request.itemDescription}</small>
+              <small>
+                {[request.itemDescription, request.model]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
             </span>
             <span>
               <strong>{request.selectedSupplier}</strong>
@@ -296,7 +320,7 @@ export const SupplierRequestsPage = () => {
 const MessageDraft = ({
   label,
   lineCount,
-  orderIds,
+  orders,
   request,
   body,
   busy,
@@ -304,7 +328,7 @@ const MessageDraft = ({
 }: {
   label: string;
   lineCount: number;
-  orderIds: string[];
+  orders: Pick<SupplierRequest, "orderId" | "customerName">[];
   request: SupplierRequest;
   body: string;
   busy: boolean;
@@ -322,9 +346,11 @@ const MessageDraft = ({
           {lineCount === 1 ? "item" : "items"}
         </p>
         <ul className="supplier-draft-orders" aria-label="Included orders">
-          {orderIds.map((orderId) => (
-            <li key={orderId}>
-              <a href={`/orders/${encodeURIComponent(orderId)}`}>{orderId}</a>
+          {orders.map((order) => (
+            <li key={order.orderId}>
+              <a href={`/orders/${encodeURIComponent(order.orderId)}`}>
+                {orderLabel(order)}
+              </a>
             </li>
           ))}
         </ul>

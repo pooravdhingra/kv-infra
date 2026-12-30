@@ -85,49 +85,39 @@ describe("shipping calculations", () => {
 });
 
 describe("suggested order actions", () => {
-  it("prioritizes packed stock, active requests, unpacked stock, then supplier", () => {
-    const base = { requiredQuantity: 100, reservedQuantity: 0 };
+  it("does not suggest receiving or reserving if QA stock covers the line", () => {
     expect(
       getSuggestedAction({
-        ...base,
-        availableQuantity: 100,
-        unpackedQuantity: 0,
-        supplierRequestStatus: "SENT",
-      }).suggestedAction,
-    ).toBe("RESERVE_STOCK");
-    expect(
-      getSuggestedAction({
-        ...base,
+        requiredQuantity: 100,
+        reservedQuantity: 0,
         availableQuantity: 0,
         unpackedQuantity: 0,
-        supplierRequestStatus: "CONFIRMED",
-      }).suggestedAction,
-    ).toBe("MARK_RECEIVED");
-    expect(
-      getSuggestedAction({
-        ...base,
-        availableQuantity: 0,
-        unpackedQuantity: 100,
-        supplierRequestStatus: null,
-      }).suggestedAction,
-    ).toBe("START_PACKING");
-    expect(
-      getSuggestedAction({
-        ...base,
-        availableQuantity: 0,
-        unpackedQuantity: 20,
-        supplierRequestStatus: null,
-      }).suggestedAction,
-    ).toBe("REQUEST_SUPPLIER");
-    expect(
-      getSuggestedAction({
-        ...base,
-        availableQuantity: 0,
-        unpackedQuantity: 0,
-        supplierRequestStatus: null,
-      }).suggestedAction,
-    ).toBe("REQUEST_SUPPLIER");
+        inPackingQuantity: 100,
+      }),
+    ).toMatchObject({ suggestedAction: "NO_ACTION", alternativeActions: [] });
   });
+  it.each([
+    [100, 0, 0, ["RESERVE_STOCK"]],
+    [40, 60, 0, ["START_PACKING", "RESERVE_STOCK"]],
+    [20, 30, 0, ["RECEIVE_MATERIAL", "START_PACKING", "RESERVE_STOCK"]],
+    [20, 0, 0, ["RECEIVE_MATERIAL", "RESERVE_STOCK"]],
+    [0, 0, 0, ["RECEIVE_MATERIAL"]],
+    [30, 20, 50, ["START_PACKING", "RESERVE_STOCK"]],
+    [0, 0, 100, ["NO_ACTION"]],
+  ] as const)(
+    "orders actions for packed=%s unpacked=%s reserved=%s",
+    (availableQuantity, unpackedQuantity, reservedQuantity, expected) => {
+      const result = getSuggestedAction({
+        requiredQuantity: 100,
+        reservedQuantity,
+        availableQuantity,
+        unpackedQuantity,
+      });
+      expect([result.suggestedAction, ...result.alternativeActions]).toEqual(
+        expected,
+      );
+    },
+  );
 });
 
 describe("inventory movements", () => {

@@ -1,3 +1,4 @@
+import { skuItemLabel, orderLabel } from "@kv-infra/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   hasMissingSkuPackingDetails,
@@ -143,6 +144,12 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
         </a>
       </div>
       <h1>Finish packing</h1>
+      <p>
+        {skuItemLabel({
+          ...session,
+          model: skuDetails?.model ?? session.model,
+        })}
+      </p>
       <div className="metric-grid">
         <div>
           <span>SKU</span>
@@ -162,7 +169,14 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
         </div>
         <div>
           <span>Linked order</span>
-          <strong>{session.orderId ?? "None"}</strong>
+          <strong>
+            {session.orderId
+              ? orderLabel({
+                  orderId: session.orderId,
+                  customerName: session.customerName,
+                })
+              : "None"}
+          </strong>
         </div>
       </div>
       <form className="sku-form workflow-form" onSubmit={submit}>

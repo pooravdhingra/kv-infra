@@ -1,3 +1,4 @@
+import { orderLabel } from "@kv-infra/shared";
 import { useEffect, useState } from "react";
 import type { PackingSession } from "@kv-infra/shared";
 
@@ -54,12 +55,23 @@ export const PackingPage = () => {
                 <strong>{session.packingId}</strong>
                 <span>
                   <strong>{session.sku}</strong>
-                  <small>{session.itemDescription}</small>
+                  <small>
+                    {[session.itemDescription, session.model]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
                 </span>
                 <span>
                   {session.quantityTaken} {session.unit}
                 </span>
-                <span>{session.orderId ?? "General stock"}</span>
+                <span>
+                  {session.orderId
+                    ? orderLabel({
+                        orderId: session.orderId,
+                        customerName: session.customerName,
+                      })
+                    : "General stock"}
+                </span>
                 <a
                   className="text-button"
                   href={`/packing/${encodeURIComponent(session.packingId)}/finish`}
@@ -92,7 +104,11 @@ export const PackingPage = () => {
             {data.unpackedInventory.map((item) => (
               <div className="unpacked-row" role="row" key={item.sku}>
                 <strong>{item.sku}</strong>
-                <span>{item.itemDescription}</span>
+                <span>
+                  {[item.itemDescription, item.model]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
                 <span>
                   {item.unpackedQuantity} {item.unit}
                 </span>

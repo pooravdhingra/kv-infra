@@ -20,7 +20,7 @@ Allow an operator to create a missing SKU without leaving the order form. This q
 
 When finishing packing after the operator records Quantity/CTN and dimensional information, synchronize those SKU values into every matching pending order row. Derive cartons as `T-QTY / Quantity/CTN`, replace the direct T-QTY with its normal formula, and refresh gross weight and CBM formulas. Completed orders remain unchanged.
 
-Generate `ORD-YYYY-NNNN` and stable line IDs, create a collision-safe `Customer - DD Mon YYYY` order tab, copy SKU fields, and write visible formulas for quantity, gross weight, and CBM. Compare each line's required quantity with packed available and unpacked quantities. A refresh rewrites stock status, shortfall, and last-updated cells but never assigns stock.
+Generate `ORD-YYYY-NNNN` and stable line IDs, create a collision-safe `Customer - DD Mon YYYY` order tab, copy SKU fields, and write visible formulas for quantity, gross weight, and CBM. Compare remaining demand with available packed, unpacked, and in-packing stock. When combined stock is short, **Receive material** is the primary line action and **Start packing** is available if some stock is unpacked. When stock covers the line, receiving is hidden. In-packing stock never counts as reservable. A refresh rewrites stock status, shortfall, and last-updated cells but never assigns stock.
 
 An authenticated operator may edit a pending order's customer/date/notes, quantities, and actual gross-weight/CBM totals. Existing line identities remain stable, new lines append, and removed lines become `CANCELLED`. Removing a line releases active allocations through compensating events, unlinks supplier requests with follow-ups disabled, and appends unlinked packing snapshots. The original order-tab title remains its audit identity.
 
@@ -32,7 +32,7 @@ Read one active Inventory row per SKU and calculate packed total and available q
 
 ## Receive material
 
-Validate an active SKU, append `RECEIVING LOG`, and increase only `UNPACKED QTY`. If the item is new, allow the operator to create and immediately select a provisional SKU using only OEM and item description. Existing SKU-specific suppliers remain preferred; when a provisional SKU has no supplier mapping yet, offer the deduplicated Supplier Master list so the receipt still uses a known supplier. General stock remains unrelated to an order. When the operator explicitly selects an exact open order line, update that order row to received; mark supplier state received only when separately selected.
+Validate an active SKU, append `RECEIVING LOG`, and increase only `UNPACKED QTY`. If the item is new, allow the operator to create and immediately select a provisional SKU using OEM, model, and item description. Existing SKU-specific suppliers remain preferred; when a provisional SKU has no supplier mapping yet, offer the deduplicated Supplier Master list so the receipt still uses a known supplier. General stock remains unrelated to an order. Link a delivery to its exact open order line even if the supplier was contacted outside the app. It still goes into unpacked stock and is not reserved by receiving. Close an app-tracked supplier request only when one exists and the operator explicitly selects that option. Use general stock for deliveries without a known order.
 
 ## Start packing
 

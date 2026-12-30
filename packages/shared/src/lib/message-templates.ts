@@ -2,15 +2,20 @@ const quantityLabel = (quantity: number) => String(quantity);
 
 export type SupplierMessageItem = {
   itemDescription: string;
+  model?: string | undefined;
+  sku?: string | undefined;
   quantity: number;
   unit: string;
 };
+
+const messageItemLabel = (item: SupplierMessageItem) =>
+  [item.itemDescription, item.model, item.sku].filter(Boolean).join(" · ");
 
 export const initialOrderMessage = (items: SupplierMessageItem[]) =>
   `Hello Bhaiya, how are you? Please note new order:\n\n${items
     .map(
       (item, index) =>
-        `${index + 1}. ${item.itemDescription.toUpperCase()} - ${quantityLabel(item.quantity)} ${item.unit.toUpperCase()}`,
+        `${index + 1}. ${messageItemLabel(item).toUpperCase()} - ${quantityLabel(item.quantity)} ${item.unit.toUpperCase()}`,
     )
     .join("\n")}\n\nKab tak bhijva sakte ho?`;
 
@@ -31,7 +36,7 @@ const editableItemLines = (
   return edited
     ? [edited]
     : [
-        `${fallback.itemDescription.toUpperCase()} - ${quantityLabel(fallback.quantity)} ${fallback.unit.toUpperCase()}`,
+        `${messageItemLabel(fallback).toUpperCase()} - ${quantityLabel(fallback.quantity)} ${fallback.unit.toUpperCase()}`,
       ];
 };
 
@@ -51,7 +56,7 @@ export const followUpMessage = (items: SupplierMessageItem[]) =>
   `Hello Bhaiya, ye items pending hain:\n\n${items
     .map(
       (item, index) =>
-        `${index + 1}. ${item.itemDescription} - ${quantityLabel(item.quantity)} ${item.unit.toLowerCase()}`,
+        `${index + 1}. ${messageItemLabel(item)} - ${quantityLabel(item.quantity)} ${item.unit.toLowerCase()}`,
     )
     .join("\n")}\n\nkab tak bhijvaoge?`;
 

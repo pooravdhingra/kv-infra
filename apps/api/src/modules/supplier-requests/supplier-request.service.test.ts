@@ -79,6 +79,24 @@ describe("supplier request messages", () => {
     );
   });
 
+  it("includes model and SKU in generated initial and follow-up text", () => {
+    const items = [
+      {
+        itemDescription: "Oil pump",
+        model: "Apache",
+        sku: "KV-T0002",
+        quantity: 12,
+        unit: "pcs",
+      },
+    ];
+    expect(initialOrderMessage(items)).toContain(
+      "OIL PUMP · APACHE · KV-T0002 - 12 PCS",
+    );
+    expect(followUpMessage(items)).toContain(
+      "Oil pump · Apache · KV-T0002 - 12 pcs",
+    );
+  });
+
   it("uses the approved follow-up wording", () => {
     expect(
       followUpMessage([
@@ -174,11 +192,13 @@ describe("supplier request messages", () => {
           {
             orderId: "ORD-2026-0002",
             status: "PENDING",
+            customerName: "Test customer",
             items: [line("ORD-2026-0002-L001", "KV-000001", "Flange big")],
           } as never,
           {
             orderId: "ORD-2026-0003",
             status: "PENDING",
+            customerName: "Second test customer",
             items: [line("ORD-2026-0003-L001", "KV-000002", "Flange small")],
           } as never,
         ],

@@ -1,3 +1,4 @@
+import type { SkuService } from "../sku/sku.service.js";
 import {
   calculateInventoryTotals,
   inventoryItemSchema,
@@ -37,10 +38,21 @@ export const toInventoryItem = (
 };
 
 export class InventoryService {
-  constructor(private readonly repository: InventoryRepository) {}
+  constructor(
+    private readonly repository: InventoryRepository,
+    private readonly skus?: Pick<SkuService, "list">,
+  ) {}
 
-  async list() {
-    return (await this.repository.list()).filter(active).map(toInventoryItem);
+  async list(): Promise<InventoryItem[]> {
+    const [records, skus] = await Promise.all([
+      this.repository.list(),
+      this.skus?.list(),
+    ]);
+    const models = new Map(skus?.map((sku) => [sku.sku, sku.model]));
+    return records.filter(active).map((record) => ({
+      ...toInventoryItem(record),
+      model: models.get(record.sku),
+    }));
   }
 
   async get(rawSku: string) {
@@ -54,7 +66,7 @@ export class InventoryService {
         "INVENTORY_NOT_FOUND",
         `Inventory for ${sku} was not found`,
       );
-    return toInventoryItem(record);
+    return this.withModel(toInventoryItem(record));
   }
 
   async adjust(input: unknown) {
@@ -105,7 +117,16 @@ export class InventoryService {
       );
     }
     const item = toInventoryItem(next);
+    const enriched = await this.withModel(item);
     await this.repository.update(next);
-    return item;
+    return enriched;
+  }
+
+  private async withModel(item: InventoryItem) {
+    return {
+      ...item,
+      model: (await this.skus?.list())?.find((sku) => sku.sku === item.sku)
+        ?.model,
+    };
   }
 }

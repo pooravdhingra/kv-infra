@@ -88,7 +88,10 @@ export const createApp = () => {
     sheets,
   );
   const inventoryRepository = new GoogleSheetsInventoryRepository(sheets);
-  const inventoryService = new InventoryService(inventoryRepository);
+  const inventoryService = new InventoryService(
+    inventoryRepository,
+    skuService,
+  );
   const allocationRepository = new GoogleSheetsAllocationRepository(sheets);
   const orderService = new OrderService(
     new GoogleSheetsOrderRepository(sheets),
@@ -101,6 +104,7 @@ export const createApp = () => {
     new GoogleSheetsPackingRepository(sheets),
     inventoryRepository,
     orderService,
+    skuService,
   );
   const supplierService = new SupplierService(
     new GoogleSheetsSupplierRepository(sheets),
@@ -119,6 +123,7 @@ export const createApp = () => {
     inventoryRepository,
     orderService,
     supplierRequestService,
+    skuService,
   );
   const allocationService = new AllocationService(
     allocationRepository,

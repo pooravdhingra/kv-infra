@@ -1,3 +1,4 @@
+import type { SkuService } from "../sku/sku.service.js";
 import {
   assignInventoryTransition,
   finishPackingRequestSchema,
@@ -32,6 +33,7 @@ export class PackingService {
       OrderService,
       "list" | "recordAllocation" | "adjustAllocation" | "syncSkuPackingDetails"
     >,
+    private readonly skus?: Pick<SkuService, "list">,
   ) {}
 
   private async sessionFromEvent(event: PackingEvent) {
@@ -56,10 +58,18 @@ export class PackingService {
   }
 
   async list() {
-    const [events, inventory] = await Promise.all([
+    const [events, inventory, skus] = await Promise.all([
       this.repository.listEvents(),
       this.inventoryRepository.list(),
+      this.skus?.list(),
     ]);
+    const models = new Map(skus?.map((sku) => [sku.sku, sku.model]));
+    const orders = events.some((event) => event.orderId)
+      ? await this.orders.list()
+      : [];
+    const customers = new Map(
+      orders.map((order) => [order.orderId, order.customerName]),
+    );
     const latest = new Map<string, PackingEvent>();
     events.forEach((event) => latest.set(event.packingId, event));
     const inventoryMap = new Map(inventory.map((item) => [item.sku, item]));
@@ -73,6 +83,8 @@ export class PackingService {
         );
       return packingSessionSchema.parse({
         ...event,
+        model: models.get(event.sku),
+        customerName: event.orderId ? customers.get(event.orderId) : undefined,
         unit: item.unit,
         quantityPerCarton: item.quantityPerCarton,
         assignedQuantity:
@@ -91,6 +103,7 @@ export class PackingService {
         .map((item) => ({
           sku: item.sku,
           itemDescription: item.itemDescription,
+          model: models.get(item.sku),
           unit: item.unit,
           unpackedQuantity: item.unpackedQuantity,
         })),

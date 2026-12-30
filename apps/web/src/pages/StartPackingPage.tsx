@@ -1,3 +1,4 @@
+import { skuItemLabel } from "@kv-infra/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import type { OpenOrderOption } from "@kv-infra/shared";
 
@@ -108,7 +109,7 @@ export const StartPackingPage = () => {
           <datalist id="packing-sku-options">
             {inventory.map((item) => (
               <option key={item.sku} value={item.sku}>
-                {item.itemDescription}
+                {skuItemLabel(item)}
               </option>
             ))}
           </datalist>
@@ -116,7 +117,7 @@ export const StartPackingPage = () => {
         <div className="selected-item-line">
           {selected ? (
             <>
-              <strong>{selected.itemDescription}</strong>
+              <strong>{skuItemLabel(selected)}</strong>
               <span>
                 {selected.unpackedQuantity} {selected.unit} unpacked
               </span>

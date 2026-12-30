@@ -13,6 +13,8 @@ export const supplierRequestStatuses = [
 export const supplierRequestSchema = z.object({
   requestId: z.string(),
   orderId: z.string(),
+  customerName: z.string(),
+  model: z.string().optional(),
   orderLineId: z.string(),
   sku: skuCodeSchema,
   itemDescription: z.string(),

@@ -1,3 +1,4 @@
+import { skuItemLabel } from "@kv-infra/shared";
 import { SkuModelSelect, useSkuModels } from "../components/SkuModelSelect";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -53,7 +54,7 @@ export const calculateDraftTotal = (
     height: 0,
   }).totalQuantity;
 
-export const skuLabel = (sku: Sku) => `${sku.sku} — ${sku.itemDescription}`;
+export const skuLabel = skuItemLabel;
 
 export const matchingSkus = (skus: Sku[], query: string) => {
   const search = query.trim().toLowerCase();
@@ -580,7 +581,11 @@ export const CreateOrderPage = ({ orderId }: { orderId?: string }) => {
                           onClick={() => selectSku(index, sku)}
                         >
                           <strong>{sku.sku}</strong>
-                          <span>{sku.itemDescription}</span>
+                          <span>
+                            {[sku.itemDescription, sku.model]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
                         </button>
                       ))}
                       {matches.length === 0 && (

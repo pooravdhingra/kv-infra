@@ -1,3 +1,4 @@
+import { skuItemLabel } from "@kv-infra/shared";
 import {
   initialOrderMessage,
   type OrderLine,
@@ -28,6 +29,8 @@ const messageFor = (line: OrderLine, quantity: number) =>
   initialOrderMessage([
     {
       itemDescription: line.itemDescription,
+      sku: line.sku,
+      model: line.model,
       quantity,
       unit: line.unit,
     },
@@ -55,6 +58,7 @@ export const GroupSupplierRequestsPage = () => {
         setCustomerName(order.customerName);
         const lines = order.items.filter(
           (line) =>
+            line.stockStatus === "NEEDS_SUPPLIER" &&
             line.shortfallQuantity > 0 &&
             (!line.supplierRequestStatus ||
               line.supplierRequestStatus === "RECEIVED"),
@@ -187,8 +191,7 @@ export const GroupSupplierRequestsPage = () => {
               </label>
               <div className="group-request-fields">
                 <div className="request-item-summary">
-                  <strong>{draft.line.itemDescription}</strong>
-                  <span>{draft.line.sku}</span>
+                  <strong>{skuItemLabel(draft.line)}</strong>
                   <span>
                     Shortfall: {draft.line.shortfallQuantity} {draft.line.unit}
                   </span>
