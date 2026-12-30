@@ -526,7 +526,9 @@ export class OrderService {
     });
     return snapshot
       .filter(
-        (sheet) => isOrderHeader(sheet.rows[0] ?? []) && sheet.rows.length > 1,
+        (sheet) =>
+          isOrderHeader(sheet.rows[0] ?? []) &&
+          sheet.rows.slice(1).some((row) => text(row[13])),
       )
       .map((sheet) =>
         this.fromSheet(
