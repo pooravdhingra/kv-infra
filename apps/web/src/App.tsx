@@ -6,6 +6,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { CreateOrderPage } from "./pages/CreateOrderPage";
 import { InventoryDetailPage } from "./pages/InventoryDetailPage";
 import { InventoryPage } from "./pages/InventoryPage";
+import { PackagingMaterialsPage } from "./pages/PackagingMaterialsPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { PackingPage } from "./pages/PackingPage";
@@ -56,6 +57,7 @@ const Workspace = ({
     "/": <DashboardPage />,
     "/skus": <SkuMasterPage />,
     "/inventory": <InventoryPage />,
+    "/packaging-materials": <PackagingMaterialsPage />,
     "/orders": <OrdersPage />,
     "/orders/new": <CreateOrderPage />,
     "/orders/client-links": <ClientOrderLinksPage />,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { packagingUsageSchema } from "./packaging.js";
 
 import { skuCodeSchema, skuUnits } from "./sku.js";
 
@@ -21,6 +22,7 @@ export const startPackingRequestSchema = z
   .and(optionalOrderLink);
 
 export const finishPackingRequestSchema = z.object({
+  packagingUsage: packagingUsageSchema.default([]),
   date: z.string().date(),
   goodQuantity: z.number().nonnegative().default(0),
   packedCartons: z.number().int().nonnegative().default(0),

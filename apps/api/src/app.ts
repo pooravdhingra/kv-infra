@@ -18,6 +18,10 @@ import { createInventoryRouter } from "./modules/inventory/inventory.routes.js";
 import { GoogleSheetsInventoryRepository } from "./modules/inventory/inventory.repository.js";
 import { InventoryService } from "./modules/inventory/inventory.service.js";
 import { createPackingRouter } from "./modules/packing/packing.routes.js";
+import {
+  PackagingService,
+  createPackagingRouter,
+} from "./modules/packing/packaging.service.js";
 import { GoogleSheetsPackingRepository } from "./modules/packing/packing.repository.js";
 import { PackingService } from "./modules/packing/packing.service.js";
 import { createReceivingRouter } from "./modules/receiving/receiving.routes.js";
@@ -100,11 +104,13 @@ export const createApp = () => {
     allocationRepository,
     inventoryRepository,
   );
+  const packagingService = new PackagingService(sheets);
   const packingService = new PackingService(
     new GoogleSheetsPackingRepository(sheets),
     inventoryRepository,
     orderService,
     skuService,
+    packagingService,
   );
   const supplierService = new SupplierService(
     new GoogleSheetsSupplierRepository(sheets),
@@ -179,6 +185,7 @@ export const createApp = () => {
   );
   app.use(`${API_PREFIX}/receiving`, createReceivingRouter(receivingService));
   app.use(`${API_PREFIX}/packing`, createPackingRouter(packingService));
+  app.use(`${API_PREFIX}/packaging`, createPackagingRouter(packagingService));
   app.use(`${API_PREFIX}/suppliers`, createSupplierRouter(supplierService));
   app.use(
     `${API_PREFIX}/supplier-requests`,
