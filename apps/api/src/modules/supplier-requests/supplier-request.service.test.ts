@@ -154,6 +154,39 @@ describe("supplier request messages", () => {
     );
   });
 
+  it("sums a supplier's repeated SKU, keeps different SKUs separate and keeps operator notes", () => {
+    const first = {
+      sku: "KV-T0002",
+      model: "Apache",
+      itemDescription: "Oil pump",
+      quantity: 3,
+      unit: "pcs",
+    };
+    const second = { ...first, quantity: 9 };
+    const other = { ...first, sku: "KV-T0003", quantity: 8 };
+    const combined = combineInitialOrderMessages([
+      {
+        item: first,
+        messageBody: initialOrderMessage([first]).replace(
+          "3 PCS",
+          "3 PCS URGENT",
+        ),
+      },
+      {
+        item: second,
+        messageBody: initialOrderMessage([
+          { itemDescription: second.itemDescription, quantity: 9, unit: "pcs" },
+        ]),
+      },
+      { item: other, messageBody: initialOrderMessage([other]) },
+    ]);
+    expect(combined).toContain(
+      "1. OIL PUMP · APACHE · KV-T0002 - 12 PCS (order-line notes: URGENT)",
+    );
+    expect(combined).toContain("2. OIL PUMP · APACHE · KV-T0003 - 8 PCS");
+    expect(combined.match(/KV-T0002/g)).toHaveLength(1);
+  });
+
   it("encodes the recipient and entire draft without sending", () => {
     const url = new URL(
       whatsappWebDraftUrl("910987654321", "Hello & goodbye\nनमस्ते"),
