@@ -338,6 +338,66 @@ h3 {
 .packaging-table .secondary-button {
   padding: 8px 10px;
 }
+.packaging-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.packaging-table td.packaging-expanded {
+  padding: 0;
+  text-align: left;
+  background: #f2efe7;
+}
+.packaging-history {
+  padding: 16px;
+}
+.packaging-history h3 {
+  margin: 0 0 10px;
+}
+.packaging-history table {
+  table-layout: fixed;
+}
+.packaging-history td {
+  overflow-wrap: anywhere;
+}
+.packaging-history small {
+  display: block;
+}
+.packaging-adjust-controls,
+.packaging-picker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.sku-form .packaging-adjust-controls label:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.packaging-picker-row {
+  grid-template-columns: minmax(0, 1fr) minmax(85px, 110px) auto;
+}
+.packaging-picker-row > button {
+  margin-bottom: 14px;
+}
+@media (max-width: 580px) {
+  .packaging-adjust-controls {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .packaging-picker-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .packaging-picker-row > label:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+  .packaging-history :is(td, th) {
+    padding: 8px 4px;
+  }
+}
 .packaging-usage {
   padding: 12px clamp(12px, 3vw, 22px) 18px;
   margin: 0 0 20px;

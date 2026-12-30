@@ -75,6 +75,7 @@ Unknown authenticated routes show a simple not-found page.
 - Do not delete business rows in Sheets. Use the app’s archive, cancel, disable, receive, and ship actions.
 - A manual Inventory edit is a signed delta, not a replacement total.
 - **Packaging Materials** lets you add carton, box, and poly sizes and increase or decrease stock with a reason. Dimensions are in inches. Poly uses only length and breadth.
-- On **Finish packing**, open **Record packaging usage** and enter the pieces used for each size. Leave it blank to finish without deducting packaging stock.
+- Use **View history** on a packaging size to see up to ten stock changes and their remarks.
+- On **Finish packing**, open **Record packaging usage**, select a size from the dropdown, and enter the pieces used. Add another row if needed, or leave usage blank to finish without deducting stock.
 - Treat customer order URLs and the mobile SKU URL as secrets.
 - Disconnecting WhatsApp removes its saved linked-device session and requires a new QR scan.

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { packagingMovementSchema } from "@kv-infra/shared";
 import {
   packagingSizeSchema,
   packagingMaterialSchema,
@@ -115,6 +116,30 @@ export class PackagingService {
 
   async list() {
     return (await this.rows()).materials.map(({ material }) => material);
+  }
+
+  async history(materialId: string) {
+    const { materials, log } = await this.rows();
+    if (!materials.some(({ material }) => material.id === materialId))
+      throw new AppError(
+        404,
+        "PACKAGING_NOT_FOUND",
+        "Packaging size was not found",
+      );
+    return log
+      .slice(1)
+      .reverse()
+      .filter((row) => row[2] === materialId)
+      .slice(0, 10)
+      .map((row) =>
+        packagingMovementSchema.parse({
+          id: row[0],
+          timestamp: row[1],
+          delta: Number(row[3]),
+          remarks: String(row[4] ?? ""),
+          packingId: String(row[5] ?? "") || null,
+        }),
+      );
   }
 
   async create(input: unknown) {
@@ -262,6 +287,9 @@ export const createPackagingRouter = (service: PackagingService) => {
     response.json({
       data: await service.adjust(request.params.id, request.body),
     }),
+  );
+  router.get("/:id/history", async (request, response) =>
+    response.json({ data: await service.history(request.params.id) }),
   );
   return router;
 };

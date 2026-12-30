@@ -56,6 +56,8 @@ Separate from SKU inventory in the master workbook. One row per unique type and 
 
 ## PACKAGING MOVEMENTS
 
+Packaging Materials shows up to the ten most recently appended movements for the selected material, newest first. The UI labels the stored reason as Remarks.
+
 `OPERATION ID`, `TIMESTAMP`, `MATERIAL ID`, `DELTA`, `REASON`, `PACKING ID`
 
 Append-only. Manual adjustments are signed whole pieces with a reason and a retry-safe operation ID. Packing usage records negative deltas with the packing ID. All usage and stock changes are written in the same master-workbook batch as QA completion. Blank usage writes nothing to these tabs. Rejected deductions do not change packaging stock. Use the app for edits to keep balances and movements in sync.
