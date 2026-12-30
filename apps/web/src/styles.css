@@ -604,8 +604,20 @@ main {
   font-size: 14px;
 }
 .inventory-row {
-  grid-template-columns: 90px minmax(180px, 1.8fr) repeat(6, 88px) 48px 42px;
-  min-width: 1080px;
+  grid-template-columns:
+    90px minmax(180px, 1.8fr) minmax(110px, 1fr) repeat(6, 88px)
+    48px 42px;
+  min-width: 1130px;
+}
+.sku-inline-editor {
+  background: #f2efe7;
+  border-block: 1px solid #d9d6cc;
+  position: sticky;
+  left: 0;
+}
+.sku-inline-editor input,
+.sku-inline-editor select {
+  min-width: 0;
 }
 .inventory-head,
 .order-edit-head,

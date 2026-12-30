@@ -91,15 +91,14 @@ export const SupplierRequestsPage = () => {
       body: combineInitialOrderMessages(
         group.map((request) => ({
           messageBody:
-            request.model &&
             request.messageBody ===
-              initialOrderMessage([
-                {
-                  itemDescription: request.itemDescription,
-                  quantity: request.shortfallQuantity,
-                  unit: request.unit,
-                },
-              ])
+            initialOrderMessage([
+              {
+                itemDescription: request.itemDescription,
+                quantity: request.shortfallQuantity,
+                unit: request.unit,
+              },
+            ])
               ? initialOrderMessage([item(request)])
               : request.messageBody,
           item: item(request),
