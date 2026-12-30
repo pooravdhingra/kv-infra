@@ -16,6 +16,11 @@ export const PackagingMaterialsPage = () => {
   const [rows, setRows] = useState<PackagingMaterial[]>([]);
   const [kind, setKind] = useState<(typeof packagingKinds)[number]>("Carton");
   const [selected, setSelected] = useState<PackagingMaterial | null>(null);
+  const [adding, setAdding] = useState(false);
+  const editor = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (adding || selected) editor.current?.focus();
+  }, [adding, selected]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
@@ -54,6 +59,7 @@ export const PackagingMaterialsPage = () => {
       const saved = await createPackaging(size);
       setRows((current) => [...current, saved]);
       form.reset();
+      setAdding(false);
       setNotice(`${packagingLabel(saved)} added with zero stock.`);
     });
   };
@@ -83,12 +89,26 @@ export const PackagingMaterialsPage = () => {
     });
   };
   return (
-    <section className="page-panel">
-      <h1>Packaging Materials</h1>
-      <p>
-        Track cartons, boxes, and poly separately from SKU inventory. Dimensions
-        are in inches and stock is counted in pieces.
-      </p>
+    <section className="page-panel packaging-page">
+      <header className="page-title-row">
+        <div>
+          <span className="eyebrow">Inventory</span>
+          <h1>Packaging Materials</h1>
+          <p className="lead">Manage carton, box, and poly stock by size.</p>
+        </div>
+        <button
+          type="button"
+          className="primary-button"
+          aria-expanded={adding}
+          disabled={busy || loading}
+          onClick={() => {
+            setSelected(null);
+            setAdding(!adding);
+          }}
+        >
+          {adding ? "Close add form" : "+ Add packaging size"}
+        </button>
+      </header>
       {error && (
         <div className="notice error-notice" role="alert">
           {error}
@@ -99,50 +119,121 @@ export const PackagingMaterialsPage = () => {
           {notice}
         </div>
       )}
-      <form className="form-grid" onSubmit={add}>
-        <h2>Add a packaging size</h2>
-        <label>
-          Material type
-          <select
-            value={kind}
-            onChange={(event) =>
-              setKind(
-                packagingKinds.find((value) => value === event.target.value) ??
-                  "Carton",
-              )
-            }
-          >
-            {packagingKinds.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        {["Length", "Breadth", ...(kind === "Poly" ? [] : ["Height"])].map(
-          (field) => (
-            <label key={field}>
-              {field} (in)
-              <input
-                required
-                name={field.toLowerCase()}
-                type="number"
-                min="0"
-                max="10000"
-                step="any"
-              />
-            </label>
-          ),
-        )}
-        <button className="primary-button" disabled={busy || loading}>
-          Add size
-        </button>
-      </form>
-      <h2>Stock on hand</h2>
+      {(adding || selected) && (
+        <section
+          ref={editor}
+          tabIndex={-1}
+          className="packaging-card packaging-editor"
+        >
+          {adding && (
+            <form className="sku-form" onSubmit={add}>
+              <div className="section-heading">
+                <h2>Add a packaging size</h2>
+              </div>
+              <label>
+                Material type
+                <select
+                  value={kind}
+                  onChange={(event) =>
+                    setKind(
+                      packagingKinds.find(
+                        (value) => value === event.target.value,
+                      ) ?? "Carton",
+                    )
+                  }
+                >
+                  {packagingKinds.map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="packaging-dimensions">
+                {[
+                  "Length",
+                  "Breadth",
+                  ...(kind === "Poly" ? [] : ["Height"]),
+                ].map((field) => (
+                  <label key={field}>
+                    {field} (in)
+                    <input
+                      required
+                      name={field.toLowerCase()}
+                      type="number"
+                      min="0"
+                      max="10000"
+                      step="any"
+                    />
+                  </label>
+                ))}
+              </div>
+              <button className="primary-button" disabled={busy || loading}>
+                Add size
+              </button>
+            </form>
+          )}
+          {selected && (
+            <form className="sku-form" key={selected.id} onSubmit={adjust}>
+              <div className="section-heading">
+                <h2>Adjust stock</h2>
+                <span>{selected.stock} pcs on hand</span>
+              </div>
+              <p className="packaging-caption">{packagingLabel(selected)}</p>
+              <div className="packaging-dimensions">
+                <label>
+                  Direction
+                  <select name="direction">
+                    <option value="increase">Increase stock</option>
+                    <option value="decrease">Decrease stock</option>
+                  </select>
+                </label>
+                <label>
+                  Quantity (pcs)
+                  <input
+                    type="number"
+                    min="1"
+                    max="1000000000"
+                    step="1"
+                    name="quantity"
+                    required
+                  />
+                </label>
+              </div>
+              <label>
+                Reason
+                <input
+                  name="reason"
+                  required
+                  maxLength={300}
+                  placeholder="e.g. Stock received or used"
+                />
+              </label>
+              <div className="button-row">
+                <button className="primary-button" disabled={busy}>
+                  Save adjustment
+                </button>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setSelected(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+      <div className="section-heading">
+        <h2>Stock on hand</h2>
+        <span>Dimensions in inches · stock in pieces</span>
+      </div>
       {loading ? (
         <p>Loading packaging inventory…</p>
       ) : rows.length === 0 ? (
         <p>No packaging sizes yet.</p>
       ) : (
-        <div className="table-scroll">
+        <div className="packaging-card packaging-table">
           <table aria-label="Packaging stock">
             <thead>
               <tr>
@@ -152,72 +243,40 @@ export const PackagingMaterialsPage = () => {
               </tr>
             </thead>
             <tbody>
-              {rows.map((item) => (
-                <tr key={item.id}>
-                  <td>{packagingLabel(item)}</td>
-                  <td>{item.stock}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      disabled={busy}
-                      onClick={() => setSelected(item)}
-                    >
-                      Adjust stock
-                      <span className="sr-only">
-                        {" "}
-                        for {packagingLabel(item)}
-                      </span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {[...rows]
+                .sort(
+                  (a, b) =>
+                    packagingKinds.indexOf(a.kind) -
+                      packagingKinds.indexOf(b.kind) ||
+                    a.length - b.length ||
+                    a.breadth - b.breadth ||
+                    (a.height ?? 0) - (b.height ?? 0),
+                )
+                .map((item) => (
+                  <tr key={item.id}>
+                    <th scope="row">{packagingLabel(item)}</th>
+                    <td>
+                      <strong>{item.stock.toLocaleString()}</strong>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        aria-label={`Adjust stock for ${packagingLabel(item)}`}
+                        disabled={busy}
+                        onClick={() => {
+                          setAdding(false);
+                          setSelected(item);
+                        }}
+                      >
+                        Adjust stock
+                      </button>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
-      )}
-      {selected && (
-        <form className="form-grid" key={selected.id} onSubmit={adjust}>
-          <h2>Adjust {packagingLabel(selected)}</h2>
-          <label>
-            Direction
-            <select name="direction">
-              <option value="increase">Increase stock</option>
-              <option value="decrease">Decrease stock</option>
-            </select>
-          </label>
-          <label>
-            Quantity (pcs)
-            <input
-              type="number"
-              min="1"
-              max="1000000000"
-              step="1"
-              name="quantity"
-              required
-            />
-          </label>
-          <label>
-            Reason
-            <input
-              name="reason"
-              required
-              maxLength={300}
-              placeholder="e.g. Received or used"
-            />
-          </label>
-          <button className="primary-button" disabled={busy}>
-            Save adjustment
-          </button>
-          <button
-            className="secondary-button"
-            type="button"
-            disabled={busy}
-            onClick={() => setSelected(null)}
-          >
-            Cancel
-          </button>
-        </form>
       )}
     </section>
   );
