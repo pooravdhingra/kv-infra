@@ -48,10 +48,11 @@ export class InventoryService {
       this.repository.list(),
       this.skus?.list(),
     ]);
-    const models = new Map(skus?.map((sku) => [sku.sku, sku.model]));
+    const models = new Map(skus?.map((sku) => [sku.sku, sku]));
     return records.filter(active).map((record) => ({
       ...toInventoryItem(record),
-      model: models.get(record.sku),
+      oem: models.get(record.sku)?.oem,
+      model: models.get(record.sku)?.model,
     }));
   }
 
@@ -123,10 +124,7 @@ export class InventoryService {
   }
 
   private async withModel(item: InventoryItem) {
-    return {
-      ...item,
-      model: (await this.skus?.list())?.find((sku) => sku.sku === item.sku)
-        ?.model,
-    };
+    const sku = (await this.skus?.list())?.find((sku) => sku.sku === item.sku);
+    return { ...item, oem: sku?.oem, model: sku?.model };
   }
 }

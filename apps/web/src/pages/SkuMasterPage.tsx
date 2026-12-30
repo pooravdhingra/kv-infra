@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   skuCreationUnits,
   skuOems,
@@ -65,7 +65,7 @@ export const SkuMasterPage = () => {
   const [manageModels, setManageModels] = useState(false);
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState("");
-  const [missingModelOnly, setMissingModelOnly] = useState(
+  const [missingModelOnly] = useState(
     () =>
       new URLSearchParams(window.location.search).get("missingModel") === "1",
   );
@@ -176,6 +176,138 @@ export const SkuMasterPage = () => {
     }
   };
 
+  const skuForm = (
+    <form
+      id={editing ? "sku-inline-editor" : "sku-editor"}
+      className="sku-form"
+      onSubmit={submit}
+    >
+      <div className="section-heading">
+        <h2>{editing ? `Edit ${form.sku}` : "Create new SKU"}</h2>
+        {editing && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setEditing(false);
+              setForm(emptySku);
+            }}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+      {editing && (
+        <label>
+          SKU
+          <input value={form.sku} disabled />
+        </label>
+      )}
+      {!editing && (
+        <label>
+          OEM
+          <select
+            value={oem}
+            onChange={(event) => {
+              setOem(event.target.value as SkuOem);
+              setForm({ ...form, model: "" });
+            }}
+          >
+            {skuOems.map((option) => (
+              <option key={option}>{option}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {editing && (
+        <label>
+          OEM
+          <input value={form.oem ?? "Other"} disabled />
+        </label>
+      )}
+      <SkuModelSelect
+        oem={editing ? (form.oem ?? "Other") : oem}
+        value={form.model ?? ""}
+        models={models}
+        required={!editing || Boolean(form.model)}
+        onChange={(model) => setForm({ ...form, model })}
+      />
+      <label>
+        Item description
+        <input
+          value={form.itemDescription}
+          required
+          onChange={(event) =>
+            setForm({ ...form, itemDescription: event.target.value })
+          }
+        />
+      </label>
+      <label>
+        Unit
+        <select
+          value={form.unit}
+          onChange={(event) =>
+            setForm({ ...form, unit: event.target.value as Sku["unit"] })
+          }
+        >
+          {editing && !skuCreationUnits.some((unit) => unit === form.unit) && (
+            <option>{form.unit}</option>
+          )}
+          {skuCreationUnits.map((unit) => (
+            <option key={unit}>{unit}</option>
+          ))}
+        </select>
+      </label>
+      <div className="form-grid">
+        {numberFields.map(([name, label]) => (
+          <label key={name}>
+            {label}
+            <input
+              type="number"
+              min="0"
+              step="any"
+
+              placeholder="Missing"
+              value={form[name]}
+              onChange={(event) => {
+                const value = event.target.value;
+                setForm({
+                  ...form,
+                  [name]: value === "" ? "" : event.target.valueAsNumber,
+                });
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      {editing && message && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
+      <div className="sku-form-actions">
+        <button
+          className="primary-button"
+          aria-busy={savingAction === "save"}
+          disabled={saving || (!editing && !form.model)}
+        >
+          {saving ? "Saving…" : editing ? "Save changes" : "Save SKU"}
+        </button>
+        {editing && (
+          <button
+            type="button"
+            className="danger-button"
+            aria-busy={savingAction === "delete"}
+            disabled={saving}
+            onClick={remove}
+          >
+            Delete SKU
+          </button>
+        )}
+      </div>
+    </form>
+  );
+
   return (
     <section className="page-panel">
       <div className="page-title-row">
@@ -207,18 +339,22 @@ export const SkuMasterPage = () => {
           }
         />
       )}
+      {message && (formCollapsed || (!editing && !form.sku)) && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
       {modelError && <p role="alert">{modelError}</p>}
 
-      <div className={`master-layout ${formCollapsed ? "form-collapsed" : ""}`}>
+      <div
+        className={`master-layout ${editing || formCollapsed ? "form-collapsed" : ""}`}
+      >
         <div className="sku-list-panel">
-          <label className="check-label">
-            <input
-              type="checkbox"
-              checked={missingModelOnly}
-              onChange={(event) => setMissingModelOnly(event.target.checked)}
-            />
-            Show only SKUs missing a model
-          </label>
+          {missingModelOnly && (
+            <p>
+              Showing SKUs missing a model. <a href="/skus">Show all SKUs</a>
+            </p>
+          )}
           <input
             className="search-input"
             aria-label="Search SKU, item description, OEM, or model"
@@ -233,6 +369,8 @@ export const SkuMasterPage = () => {
               <div className="table-row table-head" role="row">
                 <span>SKU</span>
                 <span>Item description</span>
+                <span>OEM</span>
+                <span>Model</span>
                 <span>Qty / CTN</span>
                 <span>Unit</span>
                 <span>Weight / CTN (kg)</span>
@@ -242,32 +380,42 @@ export const SkuMasterPage = () => {
                 <span />
               </div>
               {filtered.map((sku) => (
-                <div className="table-row" role="row" key={sku.sku}>
-                  <strong>{sku.sku}</strong>
-                  <span>
-                    {sku.itemDescription}
-                    <small className="sku-model-meta">
-                      {[sku.oem, sku.model].filter(Boolean).join(" · ")}
-                    </small>
-                  </span>
-                  <span>{displayPackingValue(sku.quantityPerCarton)}</span>
-                  <span>{sku.unit}</span>
-                  <span>{displayPackingValue(sku.weightPerCarton, " kg")}</span>
-                  <span>{displayPackingValue(sku.length, " in")}</span>
-                  <span>{displayPackingValue(sku.breadth, " in")}</span>
-                  <span>{displayPackingValue(sku.height, " in")}</span>
-                  <button
-                    className="text-button"
-                    onClick={() => {
-                      setForm(skuToForm(sku));
-                      setEditing(true);
-                      setFormCollapsed(false);
-                      setMessage("");
-                    }}
-                  >
-                    Edit
-                  </button>
-                </div>
+                <Fragment key={sku.sku}>
+                  <div className="table-row" role="row">
+                    <strong>{sku.sku}</strong>
+                    <span>{sku.itemDescription}</span>
+                    <span>{sku.oem ?? ""}</span>
+                    <span>{sku.model ?? ""}</span>
+                    <span>{displayPackingValue(sku.quantityPerCarton)}</span>
+                    <span>{sku.unit}</span>
+                    <span>
+                      {displayPackingValue(sku.weightPerCarton, " kg")}
+                    </span>
+                    <span>{displayPackingValue(sku.length, " in")}</span>
+                    <span>{displayPackingValue(sku.breadth, " in")}</span>
+                    <span>{displayPackingValue(sku.height, " in")}</span>
+                    <button
+                      className="text-button"
+                      aria-expanded={editing && form.sku === sku.sku}
+                      disabled={saving}
+                      onClick={() => {
+                        setForm(skuToForm(sku));
+                        setEditing(true);
+                        setFormCollapsed(false);
+                        setMessage("");
+                      }}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                  {editing && form.sku === sku.sku && (
+                    <div className="sku-inline-editor" role="row">
+                      <div role="cell" aria-colspan={11}>
+                        {skuForm}
+                      </div>
+                    </div>
+                  )}
+                </Fragment>
               ))}
               {!loading && filtered.length === 0 && (
                 <div className="table-empty">No SKUs found.</div>
@@ -277,139 +425,26 @@ export const SkuMasterPage = () => {
         </div>
 
         <aside
-          className={`sku-form-panel ${formCollapsed ? "is-collapsed" : ""}`}
+          className={`sku-form-panel ${editing || formCollapsed ? "is-collapsed" : ""}`}
         >
           <button
             type="button"
             className="form-collapse-button"
-            aria-expanded={!formCollapsed}
+            aria-expanded={!editing && !formCollapsed}
             aria-controls="sku-editor"
-            onClick={() => setFormCollapsed((collapsed) => !collapsed)}
+            disabled={saving}
+            onClick={() => {
+              if (editing) {
+                setEditing(false);
+                setForm(emptySku);
+                setMessage("");
+                setFormCollapsed(false);
+              } else setFormCollapsed((collapsed) => !collapsed);
+            }}
           >
-            {formCollapsed ? "← Add SKU" : "Hide form →"}
+            {editing || formCollapsed ? "← Add SKU" : "Hide form →"}
           </button>
-          <form id="sku-editor" className="sku-form" onSubmit={submit}>
-            <div className="section-heading">
-              <h2>{editing ? `Edit ${form.sku}` : "Create new SKU"}</h2>
-              {editing && (
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => {
-                    setEditing(false);
-                    setForm(emptySku);
-                  }}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-            {editing && (
-              <label>
-                SKU
-                <input value={form.sku} disabled />
-              </label>
-            )}
-            {!editing && (
-              <label>
-                OEM
-                <select
-                  value={oem}
-                  onChange={(event) => {
-                    setOem(event.target.value as SkuOem);
-                    setForm({ ...form, model: "" });
-                  }}
-                >
-                  {skuOems.map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {editing && (
-              <label>
-                OEM
-                <input value={form.oem ?? "Other"} disabled />
-              </label>
-            )}
-            <SkuModelSelect
-              oem={editing ? (form.oem ?? "Other") : oem}
-              value={form.model ?? ""}
-              models={models}
-              required={!editing || Boolean(form.model)}
-              onChange={(model) => setForm({ ...form, model })}
-            />
-            <label>
-              Item description
-              <input
-                value={form.itemDescription}
-                required
-                onChange={(event) =>
-                  setForm({ ...form, itemDescription: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Unit
-              <select
-                value={form.unit}
-                onChange={(event) =>
-                  setForm({ ...form, unit: event.target.value as Sku["unit"] })
-                }
-              >
-                {editing &&
-                  !skuCreationUnits.some((unit) => unit === form.unit) && (
-                    <option>{form.unit}</option>
-                  )}
-                {skuCreationUnits.map((unit) => (
-                  <option key={unit}>{unit}</option>
-                ))}
-              </select>
-            </label>
-            <div className="form-grid">
-              {numberFields.map(([name, label]) => (
-                <label key={name}>
-                  {label}
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-
-                    placeholder="Missing"
-                    value={form[name]}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setForm({
-                        ...form,
-                        [name]: value === "" ? "" : event.target.valueAsNumber,
-                      });
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-            {message && <div className="notice">{message}</div>}
-            <div className="sku-form-actions">
-              <button
-                className="primary-button"
-                aria-busy={savingAction === "save"}
-                disabled={saving || (!editing && !form.model)}
-              >
-                {saving ? "Saving…" : editing ? "Save changes" : "Save SKU"}
-              </button>
-              {editing && (
-                <button
-                  type="button"
-                  className="danger-button"
-                  aria-busy={savingAction === "delete"}
-                  disabled={saving}
-                  onClick={remove}
-                >
-                  Delete SKU
-                </button>
-              )}
-            </div>
-          </form>
+          {!editing && skuForm}
         </aside>
       </div>
     </section>

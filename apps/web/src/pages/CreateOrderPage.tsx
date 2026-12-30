@@ -64,7 +64,8 @@ export const matchingSkus = (skus: Sku[], query: string) => {
     .flatMap((sku) => {
       const code = sku.sku.toLowerCase();
       const description = sku.itemDescription.toLowerCase();
-      const label = `${code} ${description}`;
+      const label =
+        `${code} ${description} ${sku.oem ?? ""} ${sku.model ?? ""}`.toLowerCase();
       const displayedLabel = skuLabel(sku).toLowerCase();
       let rank = Number.POSITIVE_INFINITY;
       if (code === search || displayedLabel === search) rank = 0;

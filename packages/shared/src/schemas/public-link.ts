@@ -46,6 +46,8 @@ export const clientOrderLinkListResponseSchema = z.object({
 const publicOrderLineSchema = z.object({
   sku: z.string(),
   itemDescription: z.string(),
+  oem: z.string().optional(),
+  model: z.string().optional(),
   unit: z.string(),
   cartons: z.number().nonnegative(),
   totalQuantity: z.number().nonnegative(),

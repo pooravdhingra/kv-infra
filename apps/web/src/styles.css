@@ -564,11 +564,11 @@ main {
 .table-row {
   display: grid;
   grid-template-columns:
-    90px minmax(190px, 2fr)
+    90px minmax(190px, 2fr) 80px minmax(110px, 1fr)
     84px 64px 120px 82px 82px 82px 48px;
   gap: 10px;
   align-items: center;
-  min-width: 950px;
+  min-width: 1140px;
   min-height: 58px;
   padding: 12px 16px;
   border-top: 1px solid #e3e0d8;
@@ -604,8 +604,20 @@ main {
   font-size: 14px;
 }
 .inventory-row {
-  grid-template-columns: 90px minmax(180px, 1.8fr) repeat(6, 88px) 48px 42px;
-  min-width: 1080px;
+  grid-template-columns:
+    90px minmax(180px, 1.8fr) 80px minmax(110px, 1fr) repeat(6, 88px)
+    48px 42px;
+  min-width: 1210px;
+}
+.sku-inline-editor {
+  background: #f2efe7;
+  border-block: 1px solid #d9d6cc;
+  position: sticky;
+  left: 0;
+}
+.sku-inline-editor input,
+.sku-inline-editor select {
+  min-width: 0;
 }
 .inventory-head,
 .order-edit-head,
@@ -1101,8 +1113,10 @@ main {
   text-decoration: none;
 }
 .order-stock-row {
-  grid-template-columns: minmax(190px, 1.5fr) repeat(5, 82px) 128px 180px;
-  min-width: 1080px;
+  grid-template-columns:
+    minmax(190px, 1.5fr) 80px minmax(110px, 1fr) repeat(5, 82px)
+    128px 180px;
+  min-width: 1300px;
 }
 .order-stock-row > span:first-child {
   display: flex;
@@ -1457,6 +1471,21 @@ main {
   font-size: 12px;
   font-weight: 600;
 }
+.public-item-catalog {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.public-item-catalog > div {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.public-item-catalog strong {
+  color: #65685e;
+  font-size: 12px;
+}
 .public-order-edit-row input,
 .public-sku-form input,
 .public-sku-form select {
@@ -1508,7 +1537,9 @@ main {
 }
 .public-order-row {
   display: grid;
-  grid-template-columns: 130px minmax(190px, 1fr) 90px 130px;
+  grid-template-columns:
+    110px minmax(150px, 1fr) 80px minmax(95px, 1fr)
+    80px 100px;
   gap: 12px;
   min-width: 650px;
   padding: 13px 16px;

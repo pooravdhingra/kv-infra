@@ -272,6 +272,7 @@ export class OrderService {
           orderLineId: `${orderId}-L${String(index + 1).padStart(3, "0")}`,
           sku: sku.sku,
           itemDescription: sku.itemDescription,
+          oem: sku.oem,
           model: sku.model,
           quantityPerCarton: sku.quantityPerCarton,
           unit: sku.unit,
@@ -466,6 +467,7 @@ export class OrderService {
           orderLineId: existing?.orderLineId ?? nextLineId(),
           sku: sku.sku,
           itemDescription: sku.itemDescription,
+          oem: sku.oem,
           model: sku.model,
           quantityPerCarton: sku.quantityPerCarton,
           unit: sku.unit,
@@ -524,7 +526,9 @@ export class OrderService {
     });
     return snapshot
       .filter(
-        (sheet) => isOrderHeader(sheet.rows[0] ?? []) && sheet.rows.length > 1,
+        (sheet) =>
+          isOrderHeader(sheet.rows[0] ?? []) &&
+          sheet.rows.slice(1).some((row) => text(row[13])),
       )
       .map((sheet) =>
         this.fromSheet(
@@ -859,6 +863,7 @@ export class OrderService {
           orderLineId,
           sku,
           itemDescription: text(row[1]),
+          oem: inventory.get(sku)?.oem,
           model: inventory.get(sku)?.model,
           quantityPerCarton,
           unit: text(row[3]) as Sku["unit"],
