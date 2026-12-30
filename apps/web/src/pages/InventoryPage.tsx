@@ -60,7 +60,7 @@ export const InventoryPage = () => {
       <input
         className="search-input"
         aria-label="Search inventory"
-        placeholder="Search SKU, description, or warehouse location"
+        placeholder="Search SKU, description, model, or warehouse location"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -72,6 +72,7 @@ export const InventoryPage = () => {
           <div className="inventory-row inventory-head" role="row">
             <span>SKU</span>
             <span>Item description</span>
+            <span role="columnheader">Model</span>
             <span>Unpacked</span>
             <span>In packing</span>
             <span>Packed CTNs</span>
@@ -84,9 +85,8 @@ export const InventoryPage = () => {
           {filtered.map((item) => (
             <div className="inventory-row" role="row" key={item.sku}>
               <strong>{item.sku}</strong>
-              <span>
-                {[item.itemDescription, item.model].filter(Boolean).join(" · ")}
-              </span>
+              <span>{item.itemDescription}</span>
+              <span role="cell">{item.model ?? ""}</span>
               <span>{item.unpackedQuantity}</span>
               <span>{item.inPackingQuantity}</span>
               <span>{item.packedCartons}</span>
