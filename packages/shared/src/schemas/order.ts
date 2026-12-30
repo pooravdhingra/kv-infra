@@ -73,6 +73,7 @@ export const orderLineSchema = z.object({
   orderLineId: z.string(),
   sku: skuCodeSchema,
   itemDescription: z.string(),
+  model: z.string().optional(),
   quantityPerCarton: z.number().nonnegative(),
   unit: z.enum(skuUnits),
   cartons: z.number().nonnegative(),
@@ -84,13 +85,16 @@ export const orderLineSchema = z.object({
   breadth: z.number().nonnegative(),
   height: z.number().nonnegative(),
   availableQuantity: z.number().nonnegative(),
+  inPackingQuantity: z.number().nonnegative().default(0),
   unpackedQuantity: z.number().nonnegative(),
   assignedQuantity: z.number().nonnegative(),
   reservedQuantity: z.number().nonnegative(),
   remainingQuantity: z.number().nonnegative(),
   shortfallQuantity: z.number().nonnegative(),
   stockStatus: z.enum(orderStockStatuses),
-  supplierRequestStatus: z.enum(["SENT", "CONFIRMED", "RECEIVED"]).nullable(),
+  supplierRequestStatus: z
+    .enum(["DRAFT", "SENT", "CONFIRMED", "RECEIVED"])
+    .nullable(),
   suggestedAction: z.enum(orderActions),
   alternativeActions: z.array(z.enum(orderActions)),
 });

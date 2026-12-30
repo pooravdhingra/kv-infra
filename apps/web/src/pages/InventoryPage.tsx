@@ -17,7 +17,7 @@ export const InventoryPage = () => {
   }, []);
 
   const filtered = items.filter((item) =>
-    `${item.sku} ${item.itemDescription} ${item.warehouseLocation}`
+    `${item.sku} ${item.itemDescription} ${item.model ?? ""} ${item.warehouseLocation}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -84,7 +84,9 @@ export const InventoryPage = () => {
           {filtered.map((item) => (
             <div className="inventory-row" role="row" key={item.sku}>
               <strong>{item.sku}</strong>
-              <span>{item.itemDescription}</span>
+              <span>
+                {[item.itemDescription, item.model].filter(Boolean).join(" · ")}
+              </span>
               <span>{item.unpackedQuantity}</span>
               <span>{item.inPackingQuantity}</span>
               <span>{item.packedCartons}</span>

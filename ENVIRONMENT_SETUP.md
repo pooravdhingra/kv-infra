@@ -1,8 +1,8 @@
 # Environment, secrets, and Google Sheets setup
 
-This guide configures Phases 2–11 locally without committing credentials or business data.
+This guide configures the full `0.11.0` application locally without committing credentials or business data. For a shorter first-run checklist, start with `HELP.md`.
 
-For hosted production setup, use [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md). Do not reuse local session secrets or upload local Google and Baileys credential files to the hosted service.
+For hosted production setup, use [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md). Do not reuse local session secrets or upload local Google credential files to the hosted service.
 
 ## 1. Create the local environment file
 
@@ -33,10 +33,14 @@ In the master spreadsheet, create these exact tabs and paste each header row int
 ### `PACKING MASTER LIST`
 
 ```text
-SKU	ITEM DESCRIPTION	QUANTITY/CTN	UNIT	WEIGHT/CTN	LENGTH	BREADTH	HEIGHT	OEM
+SKU	ITEM DESCRIPTION	QUANTITY/CTN	UNIT	WEIGHT/CTN	LENGTH	BREADTH	HEIGHT	OEM	MODEL
 ```
 
 Existing eight-column Packing Master tabs are upgraded automatically: the application adds column I as `OEM`, infers encoded Bajaj/TVS/Piaggio values, and uses `Other` for legacy identifiers.
+
+### `MODEL MASTER`
+
+The app creates this tab with `OEM` and `MODEL` headers. Add models from **SKU → Manage models** before creating new SKUs.
 
 ### `CLIENT ORDER LINKS`
 
@@ -85,22 +89,8 @@ ALLOCATION ID	ORDER ID	ORDER LINE ID	SKU	ITEM DESCRIPTION	QTY ASSIGNED	NOTES
 ### `SUPPLIER REQUESTS`
 
 ```text
-REQUEST ID	ORDER ID	ORDER LINE ID	SKU	ITEM DESCRIPTION	REQUIRED QTY	AVAILABLE QTY	SHORTFALL QTY	SELECTED SUPPLIER	SUPPLIER NUMBER	SUPPLIER PRIORITY	LAST MESSAGE AT	NEXT FOLLOW-UP AT	STATUS	AUTO FOLLOW-UP ENABLED	NOTES
+REQUEST ID	ORDER ID	ORDER LINE ID	SKU	ITEM DESCRIPTION	REQUIRED QTY	AVAILABLE QTY	SHORTFALL QTY	SELECTED SUPPLIER	SUPPLIER NUMBER	SUPPLIER PRIORITY	LAST MESSAGE AT	NEXT FOLLOW-UP AT	STATUS	FOLLOW-UP ENABLED	NOTES	MESSAGE GROUP ID	MESSAGE BODY	FOLLOW-UP COUNT	DELIVERY CONFIRMATION PENDING
 ```
-
-### `WHATSAPP LOG`
-
-```text
-MESSAGE ID	REQUEST ID	ORDER ID	SKU	SUPPLIER NAME	SUPPLIER NUMBER	MESSAGE TYPE	MESSAGE BODY	SENT AT	ERROR MESSAGE	FOLLOW-UP NUMBER	NOTES
-```
-
-Find each spreadsheet ID in its URL:
-
-```text
-https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit
-```
-
-Set `MASTER_SPREADSHEET_ID` and `ORDERS_SPREADSHEET_ID` in `.env`. The Google account connected later must have edit access to both files.
 
 ## 3. Configure Google Cloud
 
@@ -139,25 +129,22 @@ GOOGLE_TOKEN_FILE=.secrets/google-oauth.json
 MASTER_SPREADSHEET_ID=your-master-spreadsheet-id
 ORDERS_SPREADSHEET_ID=your-orders-spreadsheet-id
 PACKING_MASTER_SHEET_NAME=PACKING MASTER LIST
+MODEL_MASTER_SHEET_NAME=MODEL MASTER
 SUPPLIER_MASTER_SHEET_NAME=SUPPLIER MASTER LIST
 INVENTORY_SHEET_NAME=INVENTORY
 RECEIVING_LOG_SHEET_NAME=RECEIVING LOG
 QA_LOG_SHEET_NAME=QA LOG
 ORDER_ALLOCATIONS_SHEET_NAME=ORDER ALLOCATIONS
 SUPPLIER_REQUESTS_SHEET_NAME=SUPPLIER REQUESTS
-WHATSAPP_LOG_SHEET_NAME=WHATSAPP LOG
-CLIENT_ORDER_LINKS_SHEET_NAME=CLIENT ORDER LINKS
+undefinedCLIENT_ORDER_LINKS_SHEET_NAME=CLIENT ORDER LINKS
 GOOGLE_SHEETS_TIMEOUT_MS=10000
 GOOGLE_SHEETS_RETRY_ATTEMPTS=4
 GOOGLE_SHEETS_RETRY_BASE_DELAY_MS=500
 GOOGLE_SHEETS_READ_CACHE_MS=15000
 
-BAILEYS_AUTH_DIR=.secrets/baileys-auth
-WHATSAPP_DEFAULT_COUNTRY_CODE=91
+undefinedWHATSAPP_DEFAULT_COUNTRY_CODE=91
 OPERATOR_TIME_ZONE=Asia/Kolkata
-AUTO_FOLLOWUPS_ENABLED=true
-FOLLOW_UP_POLL_MINUTES=60
-
+undefinedundefined
 SESSION_SECRET=first-generated-random-value
 TOKEN_ENCRYPTION_KEY=second-generated-random-value
 PUBLIC_SKU_FORM_TOKEN=third-generated-random-value
@@ -171,10 +158,6 @@ Keep the default sheet names unless the actual tabs intentionally use different 
 
 The Sheets defaults coalesce and cache reads for 15 seconds, invalidate data after every application write, and retry transient failures up to four times. Keep these defaults for normal operation. Increase `GOOGLE_SHEETS_READ_CACHE_MS` to `30000` if the operator can tolerate up to 30 seconds before manual spreadsheet edits appear in the app and quota pressure remains high.
 
-`BAILEYS_AUTH_DIR` contains WhatsApp linked-device credentials. Keep it inside `.secrets`, never commit or share it, and restrict access to the operator machine. `WHATSAPP_DEFAULT_COUNTRY_CODE` supplies the country code for local ten-digit Supplier Master numbers (`91` for India); numbers already containing a country code are left intact. `OPERATOR_TIME_ZONE` controls the same-calendar-day duplicate follow-up guard. The scheduler checks hourly by default and sends only while WhatsApp is connected.
-
-The WhatsApp adapter is outbound-only: inbound chat payloads are acknowledged but not decrypted or stored. Supplier messages, delivery receipts needed by WhatsApp itself, QR linking, and connection state continue to work without exposing operator conversations to the CRM.
-
 ## 5. Connect and test in the UI
 
 ```bash
@@ -187,31 +170,36 @@ npm run dev
 3. Select **Connect Google** and authorize the operator account.
 4. After returning to Settings, select **Test Sheets connection**.
 5. Confirm the master and orders spreadsheet titles appear and both required tabs are verified.
-6. In Settings, select **Connect WhatsApp** and scan the QR from WhatsApp under **Linked devices → Link a device**.
-7. Open `http://localhost:5173/skus`, create a fake SKU, and confirm one row appears in both `PACKING MASTER LIST` and `INVENTORY`.
-8. Edit the fake SKU and confirm the master row and the inventory description/carton/unit fields update without changing inventory quantities.
-
-For WhatsApp testing, use a controlled non-production supplier number and create only fake orders. A local ten-digit number uses `WHATSAPP_DEFAULT_COUNTRY_CODE`; international numbers should include their country code. Confirm one `SUPPLIER REQUESTS` row and one `WHATSAPP LOG` row appear. Do not copy or commit the files created beneath `BAILEYS_AUTH_DIR`.
+6. Open `http://localhost:5173/skus`, create a fake SKU, and confirm one row appears in both `PACKING MASTER LIST` and `INVENTORY`.
+7. Edit the fake SKU and confirm the master row and the inventory description/carton/unit fields update without changing inventory quantities.
 
 Use only fictional data for testing.
 
 ## 6. API smoke tests
 
-With the app running:
+With the app running, health is public but integration and business routes require a signed application cookie. First create a local Operator session, replacing the placeholder with the password from your ignored `.env`:
 
 ```bash
 curl --fail --silent http://localhost:4000/api/health
-curl --fail --silent http://localhost:4000/api/google/status
-curl --fail --silent -X POST http://localhost:4000/api/google/test
-curl --fail --silent http://localhost:4000/api/skus
+curl --fail --silent \
+  -c .secrets/local-cookie.txt \
+  -H 'Content-Type: application/json' \
+  -d '{"role":"OPERATOR","password":"YOUR_LOCAL_OPERATOR_PASSWORD"}' \
+  http://localhost:4000/api/auth/login
+curl --fail --silent -b .secrets/local-cookie.txt http://localhost:4000/api/google/status
+curl --fail --silent -b .secrets/local-cookie.txt -X POST http://localhost:4000/api/google/test
+curl --fail --silent -b .secrets/local-cookie.txt http://localhost:4000/api/skus
 ```
 
-Create a fake SKU:
+Delete `.secrets/local-cookie.txt` when the smoke test is complete. It is inside a Git-ignored directory but still represents an active local session until expiry or logout.
+
+After adding a Bajaj model named Pulsar in the staging or local workbook, create a fake SKU:
 
 ```bash
 curl --fail --silent \
+  -b .secrets/local-cookie.txt \
   -H 'Content-Type: application/json' \
-  -d '{"oem":"Bajaj","itemDescription":"Test carton","quantityPerCarton":100,"unit":"pcs","weightPerCarton":10,"length":20,"breadth":16,"height":12}' \
+  -d '{"oem":"Bajaj","model":"Pulsar","itemDescription":"Test carton","quantityPerCarton":100,"unit":"pcs","weightPerCarton":10,"length":20,"breadth":16,"height":12}' \
   http://localhost:4000/api/skus
 ```
 

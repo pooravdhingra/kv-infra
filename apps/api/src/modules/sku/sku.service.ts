@@ -1,15 +1,23 @@
 import {
   createSkuRequestSchema,
   skuSchema,
+  skuModelSchema,
   updateSkuRequestSchema,
   type Sku,
   type SkuOem,
+  type SkuModel,
 } from "@kv-infra/shared";
 
 import { AppError } from "../../lib/app-error.js";
-import type { SkuRecord, SkuRepository } from "./sku.repository.js";
+import {
+  inferSkuOem,
+  type SkuRecord,
+  type SkuRepository,
+} from "./sku.repository.js";
 
 const withoutRow = ({ rowNumber: _rowNumber, ...sku }: SkuRecord): Sku => sku;
+
+const modelKey = (model: string) => model.trim().toLowerCase();
 
 const OEM_PREFIX: Record<SkuOem, string> = {
   Bajaj: "B",
@@ -41,6 +49,47 @@ export class SkuService {
 
   constructor(private readonly repository: SkuRepository) {}
 
+  async listModels() {
+    return (await this.repository.listModels()).sort(
+      (a, b) =>
+        a.oem.localeCompare(b.oem) ||
+        a.model.localeCompare(b.model, undefined, { numeric: true }),
+    );
+  }
+
+  addModel(input: unknown) {
+    return this.enqueue(async () => {
+      const entry = skuModelSchema.parse(input);
+      if (
+        (await this.repository.listModels()).some(
+          (item) =>
+            item.oem === entry.oem &&
+            modelKey(item.model) === modelKey(entry.model),
+        )
+      )
+        throw new AppError(
+          409,
+          "SKU_MODEL_EXISTS",
+          "This model already exists for the selected OEM",
+        );
+      await this.repository.appendModel(entry);
+      return entry;
+    });
+  }
+
+  private async validateModel(oem: SkuOem, model: string): Promise<SkuModel> {
+    const entry = (await this.repository.listModels()).find(
+      (item) => item.oem === oem && modelKey(item.model) === modelKey(model),
+    );
+    if (!entry)
+      throw new AppError(
+        409,
+        "INVALID_SKU_MODEL",
+        "Choose a model that belongs to the SKU's OEM",
+      );
+    return entry;
+  }
+
   async list() {
     return (await this.repository.listSkus())
       .filter((sku) => !sku.sku.startsWith("DELETED-"))
@@ -58,7 +107,11 @@ export class SkuService {
   }
 
   create(input: unknown) {
-    const operation = this.creationQueue.then(() => this.createOnce(input));
+    return this.enqueue(() => this.createOnce(input));
+  }
+
+  private enqueue<T>(task: () => Promise<T>) {
+    const operation = this.creationQueue.then(task);
     this.creationQueue = operation.then(
       () => undefined,
       () => undefined,
@@ -67,7 +120,8 @@ export class SkuService {
   }
 
   private async createOnce(input: unknown) {
-    const { oem, ...details } = createSkuRequestSchema.parse(input);
+    const { oem, model, ...details } = createSkuRequestSchema.parse(input);
+    const validated = await this.validateModel(oem, model);
     const [skus, inventory] = await Promise.all([
       this.repository.listSkus(),
       this.repository.listInventory(),
@@ -75,6 +129,7 @@ export class SkuService {
     const sku = {
       sku: generateNextSkuCode(skus, oem),
       ...details,
+      ...validated,
       itemDescription: details.itemDescription.toUpperCase(),
     };
 
@@ -87,11 +142,6 @@ export class SkuService {
   async update(rawSku: string, input: unknown) {
     const skuCode = skuSchema.shape.sku.parse(rawSku);
     const updates = updateSkuRequestSchema.parse(input);
-    const sku = {
-      sku: skuCode,
-      ...updates,
-      itemDescription: updates.itemDescription.toUpperCase(),
-    };
     const [skus, inventory] = await Promise.all([
       this.repository.listSkus(),
       this.repository.listInventory(),
@@ -100,7 +150,20 @@ export class SkuService {
     if (!existing)
       throw new AppError(404, "SKU_NOT_FOUND", `SKU ${skuCode} was not found`);
 
-    await this.repository.updateSku(existing.rowNumber, sku, existing.oem);
+    const oem = existing.oem ?? inferSkuOem(skuCode);
+    const model =
+      updates.model === undefined
+        ? existing.model
+        : (await this.validateModel(oem, updates.model)).model;
+    const sku: Sku = {
+      ...withoutRow(existing),
+      ...updates,
+      sku: skuCode,
+      oem,
+      ...(model === undefined ? {} : { model }),
+      itemDescription: updates.itemDescription.toUpperCase(),
+    };
+    await this.repository.updateSku(existing.rowNumber, sku, oem);
     const inventoryRecord = inventory.find((item) => item.sku === skuCode);
     if (inventoryRecord) {
       await this.repository.updateInventoryIdentity(

@@ -1,26 +1,26 @@
 # Railway staging environment
 
-This setup keeps one persistent `staging` environment beside `production` in the existing Railway project. Both environments use the same single-service Docker deployment, but they use different Git branches, domains, variables, Google Sheets files, OAuth token storage, Baileys credentials, login secrets, and public-link signing secrets.
+This runbook matches application version `0.11.0` and its current workbook contract. Re-check `SHEETS_CONTRACT.md` whenever a later release changes a tab or header.
+
+This setup keeps one persistent `staging` environment beside `production` in the existing Railway project. Both environments use the same single-service Docker deployment, but they use different Git branches, domains, variables, Google Sheets files, OAuth token storage, login secrets, and public-link signing secrets.
 
 Railway scopes service configuration to an environment. A persistent staging environment can therefore deploy the `staging` branch without changing production. See Railway's current [environment documentation](https://docs.railway.com/environments) and [GitHub autodeploy documentation](https://docs.railway.com/deployments/github-autodeploys).
 
 ## Required isolation
 
-| Resource                               | Production                | Staging                             |
-| -------------------------------------- | ------------------------- | ----------------------------------- |
-| Git branch                             | `master`                  | `staging`                           |
-| Railway environment                    | `production`              | `staging`                           |
-| Public domain                          | Production domain         | Separate Railway staging domain     |
-| Master spreadsheet                     | Live business workbook    | Test-only master workbook           |
-| Orders spreadsheet                     | Live orders workbook      | Test-only orders workbook           |
-| Railway volume                         | Production `/data` volume | Different staging `/data` volume    |
-| Google token                           | Production volume token   | Fresh staging authorization         |
-| Baileys session                        | Business sender account   | Test sender account or disconnected |
-| Session/encryption/public-link secrets | Production values         | Newly generated staging values      |
-| Supplier phone numbers                 | Live suppliers            | Controlled test numbers only        |
-| Automated follow-ups                   | Enabled as required       | Disabled initially                  |
+| Resource                               | Production                | Staging                          |
+| -------------------------------------- | ------------------------- | -------------------------------- |
+| Git branch                             | `master`                  | `staging`                        |
+| Railway environment                    | `production`              | `staging`                        |
+| Public domain                          | Production domain         | Separate Railway staging domain  |
+| Master spreadsheet                     | Live business workbook    | Test-only master workbook        |
+| Orders spreadsheet                     | Live orders workbook      | Test-only orders workbook        |
+| Railway volume                         | Production `/data` volume | Different staging `/data` volume |
+| Google token                           | Production volume token   | Fresh staging authorization      |
+| Session/encryption/public-link secrets | Production values         | Newly generated staging values   |
+| Supplier phone numbers                 | Live suppliers            | Controlled test numbers only     |
 
-Never point staging at either production spreadsheet, restore a production volume backup into staging, or copy the production Baileys directory into the staging volume.
+Never point staging at either production spreadsheet, restore a production volume backup into staging.
 
 ## 1. Create the test spreadsheets
 
@@ -38,7 +38,6 @@ Build the staging master workbook using the exact tab names and headers in [`SHE
 - `QA LOG`
 - `ORDER ALLOCATIONS`
 - `SUPPLIER REQUESTS`
-- `WHATSAPP LOG`
 - `CLIENT ORDER LINKS`
 
 Keep row 1 as the exact header row. Logs may start with only the header. If test SKUs are seeded, keep Packing Master and Inventory consistent: Inventory must contain exactly one row for every active test SKU.
@@ -65,7 +64,7 @@ git switch -c staging
 git push -u origin staging
 ```
 
-Do not commit `.env`, OAuth tokens, Baileys files, or Railway secrets to either branch.
+Do not commit `.env`, OAuth tokens, or Railway secrets to either branch.
 
 The repository CI runs for pushes and pull requests targeting both `staging` and `master`. This allows Railway's **Wait for CI** setting to gate both environments.
 
@@ -106,7 +105,7 @@ Staging must have its own persistent auth storage:
 5. Keep one service replica.
 6. Do not restore a production volume backup into this volume.
 
-Both environments intentionally use `GOOGLE_TOKEN_FILE=/data/google-oauth.json` and `BAILEYS_AUTH_DIR=/data/baileys-auth`. The paths are the same inside each container; the attached volumes must be different.
+Both environments intentionally use `GOOGLE_TOKEN_FILE=/data/google-oauth.json`. The paths are the same inside each container; the attached volumes must be different.
 
 ## 6. Replace staging variables before the first deploy
 
@@ -137,19 +136,15 @@ RECEIVING_LOG_SHEET_NAME=RECEIVING LOG
 QA_LOG_SHEET_NAME=QA LOG
 ORDER_ALLOCATIONS_SHEET_NAME=ORDER ALLOCATIONS
 SUPPLIER_REQUESTS_SHEET_NAME=SUPPLIER REQUESTS
-WHATSAPP_LOG_SHEET_NAME=WHATSAPP LOG
-CLIENT_ORDER_LINKS_SHEET_NAME=CLIENT ORDER LINKS
+undefinedCLIENT_ORDER_LINKS_SHEET_NAME=CLIENT ORDER LINKS
 GOOGLE_SHEETS_TIMEOUT_MS=10000
 GOOGLE_SHEETS_RETRY_ATTEMPTS=4
 GOOGLE_SHEETS_RETRY_BASE_DELAY_MS=500
 GOOGLE_SHEETS_READ_CACHE_MS=15000
 
-BAILEYS_AUTH_DIR=/data/baileys-auth
-WHATSAPP_DEFAULT_COUNTRY_CODE=91
+undefinedWHATSAPP_DEFAULT_COUNTRY_CODE=91
 OPERATOR_TIME_ZONE=Asia/Kolkata
-AUTO_FOLLOWUPS_ENABLED=false
-FOLLOW_UP_POLL_MINUTES=60
-
+undefinedundefined
 SESSION_SECRET=REPLACE_WITH_STAGING_SESSION_SECRET
 TOKEN_ENCRYPTION_KEY=REPLACE_WITH_STAGING_TOKEN_ENCRYPTION_KEY
 PUBLIC_SKU_FORM_TOKEN=REPLACE_WITH_STAGING_PUBLIC_SKU_TOKEN
@@ -199,14 +194,11 @@ After every staging variable, source, domain, and volume change has been reviewe
 7. Run **Test Sheets connection** and confirm the returned workbook titles are the staging titles.
 8. Create one fake SKU and one fake order, then verify writes appeared only in the staging workbooks.
 
-### WhatsApp staging policy
+### Manual messaging smoke test
 
-Leave WhatsApp disconnected until the Sheets checks above pass. Then choose one option:
+Use a controlled test contact and open a prefilled draft in the operator's WhatsApp Web session. Opening the link should leave the draft pending. Confirm the send separately, verify its due timestamp, and test follow-ups with a past due timestamp on a disposable staging request. Confirm an explicitly linked receipt clears the reminder.
 
-- Recommended: link a separate WhatsApp test account and use only controlled test recipient numbers.
-- Safer for most feature tests: leave WhatsApp disconnected and test message generation/editing without sending.
-
-Do not pair the production sender account to staging while production is using it. Keep `AUTO_FOLLOWUPS_ENABLED=false` in staging unless a controlled follow-up test is actively being run. If it is temporarily enabled, disable it again immediately after the test.
+For the manual messaging release, use an empty Supplier Requests tab with the current contract headers. Old bot-era test rows use a different schema. Use isolated staging workbooks and leave other tabs intact.
 
 ## 9. Day-to-day release workflow
 
@@ -233,8 +225,8 @@ For every staging release, test at least:
 4. A fake write lands only in staging Sheets.
 5. The changed workflow works end-to-end.
 6. Public order/SKU links use the staging domain.
-7. If WhatsApp changed, send only to a controlled number and inspect staging `WHATSAPP LOG`.
-8. Restart the staging service once when Google/Baileys persistence code changes.
+7. If WhatsApp changed, send only to a controlled number and inspect staging `SUPPLIER REQUESTS`.
+8. Restart the staging service once when Google persistence code changes.
 
 After an emergency production hotfix, merge `master` back into `staging` so the branches do not drift.
 
@@ -258,8 +250,6 @@ Before declaring staging ready, all answers must be yes:
 - [ ] Staging has newly generated session, token-encryption, and public-SKU secrets.
 - [ ] Staging OAuth redirect URI is registered in Google Cloud.
 - [ ] Staging Supplier Master contains no uncontrolled live supplier numbers.
-- [ ] `AUTO_FOLLOWUPS_ENABLED=false` in staging.
-- [ ] Staging WhatsApp is disconnected or uses a separate controlled account.
 - [ ] `/api/health` reports `environment: staging`.
 - [ ] The amber staging banner is visible.
 - [ ] One fake SKU/order write was confirmed only in staging Sheets.

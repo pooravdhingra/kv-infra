@@ -1,14 +1,20 @@
 # Google Sheets contract
 
-Column names and order below are exact. Integration code must fail visibly when headers do not match; it must not silently write into a guessed column.
+This is the active `0.11.0` workbook contract. Column names and order below are exact. Integration code must fail visibly when headers do not match; it must not silently write into a guessed column.
 
 ## PACKING MASTER LIST
 
-`SKU`, `ITEM DESCRIPTION`, `QUANTITY/CTN`, `UNIT`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, `HEIGHT`, `OEM`
+`SKU`, `ITEM DESCRIPTION`, `QUANTITY/CTN`, `UNIT`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, `HEIGHT`, `OEM`, `MODEL`
 
 One row per SKU. Creating a SKU also creates its zero-valued inventory row if absent.
 
-New SKU identifiers encode the OEM and maintain independent sequences: `KV-B0001` for Bajaj, `KV-T0001` for TVS, `KV-P0001` for Piaggio, and `KV-X0001` for Other. Four digits are the minimum; sequences expand naturally to five or more digits. Existing `KV-000001`-style and other legacy identifiers remain valid and unchanged. `OEM` stores `Bajaj`, `TVS`, `Piaggio`, or `Other`. When upgrading the previous eight-column sheet, the application adds `OEM` as column I and infers existing rows from their encoded identifier; legacy identifiers default to `Other`. New SKU units are `pcs`, `set`, or `kit`, and item descriptions are stored in uppercase. `WEIGHT/CTN` is stored in kilograms; `LENGTH`, `BREADTH`, and `HEIGHT` are stored in inches. A provisional SKU may be created with only OEM and item description; `QUANTITY/CTN`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, and `HEIGHT` are stored as `0` until measured and edited, and `UNIT` defaults to `pcs`.
+New SKU identifiers encode the OEM and maintain independent sequences: `KV-B0001` for Bajaj, `KV-T0001` for TVS, `KV-P0001` for Piaggio, and `KV-X0001` for Other. Four digits are the minimum; sequences expand naturally to five or more digits. Existing `KV-000001`-style and other legacy identifiers remain valid and unchanged. `OEM` stores `Bajaj`, `TVS`, `Piaggio`, or `Other`. When upgrading the previous eight-column sheet, the application adds `OEM` as column I and infers existing rows from their encoded identifier; legacy identifiers default to `Other`. New SKU units are `pcs`, `set`, or `kit`, and item descriptions are stored in uppercase. `WEIGHT/CTN` is stored in kilograms; `LENGTH`, `BREADTH`, and `HEIGHT` are stored in inches. A provisional SKU may be created with OEM, model, and item description; `QUANTITY/CTN`, `WEIGHT/CTN`, `LENGTH`, `BREADTH`, and `HEIGHT` are stored as `0` until measured and edited, and `UNIT` defaults to `pcs`.
+
+## MODEL MASTER
+
+`OEM`, `MODEL`
+
+One row per OEM and model. Model names are trimmed and unique per OEM ignoring case. The app creates this tab on first access. Packing Master column J stores the canonical model name. The app adds the header to the exact prior Packing Master layout and leaves existing model cells blank. New SKU writes require a model registered for the SKU's OEM.
 
 ## CLIENT ORDER LINKS
 
@@ -20,7 +26,7 @@ One row per customer-specific capability link. The sheet contains human-readable
 
 `SKU`, `ITEM DESCRIPTION`, `NAME`, `NUMBER`, `PRIORITY SCALE`
 
-Multiple rows per SKU are allowed. Lower priority-scale value is offered first.
+Multiple rows per SKU are allowed. Lower priority-scale value is offered first. Supplier Master writes require an active Packing Master SKU and derive its item description from that row. New numbers are stored as normalized international digits and are unique per SKU. Edit resolves the original SKU and phone against the current sheet. No row number is exposed as a durable identifier. Writes invalidate the Sheets cache so subsequent workflow reads see the change.
 
 ## Order tabs
 
@@ -38,9 +44,23 @@ The first row is frozen and all system columns are hidden. Normally, `T-QTY`, `G
 
 `SKU`, `ITEM DESCRIPTION`, `QTY / CARTON`, `UNIT`, `UNPACKED QTY`, `IN PACKING QTY`, `PACKED CTNS`, `PACKED TOTAL QTY`, `TOTAL ASSIGNED`, `AVAILABLE QTY`, `DEFECTIVE / SHORT QTY`, `LAST RECEIVED DATE`, `LAST PACKED DATE`, `WAREHOUSE LOCATION`, `NOTES`, `LAST UPDATED`
 
-Exactly one row per SKU. Unpacked stock never contributes to available quantity.
+Exactly one active row per SKU. Unpacked and in-packing stock never contribute to available quantity.
 
-`PACKED TOTAL QTY = PACKED CTNS × QTY / CARTON`. `AVAILABLE QTY = PACKED TOTAL QTY − TOTAL ASSIGNED`. Both are written as visible formulas, while the API independently recalculates and validates them before returning data. A provisional SKU may have `QTY / CARTON = 0` until its first packing measurements are entered; it cannot be added to an order until carton quantity is positive. Manual corrections use deltas, cannot make any stock bucket negative, and append the operator-entered reason to `NOTES` rather than deleting history.
+`PACKED TOTAL QTY = PACKED CTNS × QTY / CARTON`. `AVAILABLE QTY = PACKED TOTAL QTY − TOTAL ASSIGNED`. Both are written as visible formulas, while the API independently recalculates and validates them before returning data. A provisional SKU may have `QTY / CARTON = 0`; it can be ordered by direct `T-QTY`, but it cannot produce complete packed cartons until a positive carton quantity is recorded. Manual corrections use deltas, cannot make any stock bucket negative, and append the operator-entered reason to `NOTES` rather than deleting history.
+
+## PACKAGING INVENTORY
+
+`MATERIAL ID`, `TYPE`, `LENGTH`, `BREADTH`, `HEIGHT`, `STOCK`
+
+Separate from SKU inventory in the master workbook. One row per unique type and dimensions with a stable UUID. `TYPE` is `Carton`, `Box`, or `Poly`. Dimensions are positive inches. Poly leaves height blank. Stock starts at zero and counts whole pieces. The app creates this tab and Packaging Movements on first access.
+
+## PACKAGING MOVEMENTS
+
+Packaging Materials shows up to the ten most recently appended movements for the selected material, newest first. The UI labels the stored reason as Remarks.
+
+`OPERATION ID`, `TIMESTAMP`, `MATERIAL ID`, `DELTA`, `REASON`, `PACKING ID`
+
+Append-only. Manual adjustments are signed whole pieces with a reason and a retry-safe operation ID. Packing usage records negative deltas with the packing ID. All usage and stock changes are written in the same master-workbook batch as QA completion. Blank usage writes nothing to these tabs. Rejected deductions do not change packaging stock. Use the app for edits to keep balances and movements in sync.
 
 ## RECEIVING LOG
 
@@ -62,30 +82,22 @@ Append-only. Starting packing appends an `IN PACKING` event. Finishing appends a
 
 Append-only. This is the source for preventing double assignment.
 
-Phase 8 creates an allocation automatically only when the operator explicitly links packing to an exact order line. Its notes include the source packing ID.
+Finishing packing creates an allocation automatically only when the operator explicitly linked the packing session to an exact order line. Its notes include the source packing ID, and assignment is capped at the line's remaining demand.
 
 Direct reservations append a positive `QTY ASSIGNED`. Cancellation never removes that row: it appends a new allocation event with the negative quantity and a notes prefix of `[CANCELS: original-allocation-id]`.
 
 ## SUPPLIER REQUESTS
 
-`REQUEST ID`, `ORDER ID`, `ORDER LINE ID`, `SKU`, `ITEM DESCRIPTION`, `REQUIRED QTY`, `AVAILABLE QTY`, `SHORTFALL QTY`, `SELECTED SUPPLIER`, `SUPPLIER NUMBER`, `SUPPLIER PRIORITY`, `LAST MESSAGE AT`, `NEXT FOLLOW-UP AT`, `STATUS`, `AUTO FOLLOW-UP ENABLED`, `NOTES`
+`REQUEST ID`, `ORDER ID`, `ORDER LINE ID`, `SKU`, `ITEM DESCRIPTION`, `REQUIRED QTY`, `AVAILABLE QTY`, `SHORTFALL QTY`, `SELECTED SUPPLIER`, `SUPPLIER NUMBER`, `SUPPLIER PRIORITY`, `LAST MESSAGE AT`, `NEXT FOLLOW-UP AT`, `STATUS`, `FOLLOW-UP ENABLED`, `NOTES`, `MESSAGE GROUP ID`, `MESSAGE BODY`, `FOLLOW-UP COUNT`, `DELIVERY CONFIRMATION PENDING`
 
-Status is `SENT`, `SEND FAILED`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. A failed WhatsApp attempt remains visible and retryable. Successful initial and follow-up sends set the next follow-up to three days after the send timestamp. `RECEIVED` always disables follow-ups. Removing its order line marks the request `UNLINKED`, disables follow-ups, clears the next follow-up, and preserves the original identifiers plus an audit note.
-
-## WHATSAPP LOG
-
-`MESSAGE ID`, `REQUEST ID`, `ORDER ID`, `SKU`, `SUPPLIER NAME`, `SUPPLIER NUMBER`, `MESSAGE TYPE`, `MESSAGE BODY`, `SENT AT`, `ERROR MESSAGE`, `FOLLOW-UP NUMBER`, `NOTES`
-
-Append-only. Message type is `INITIAL ORDER`, `FOLLOW-UP`, or `DELIVERY CONFIRMATION`.
-
-Every attempted send is logged. A successful row has `SENT AT`; a failed row has `ERROR MESSAGE`. Session credentials and WhatsApp encryption material are never written to Sheets.
+One row per order line. Status is `DRAFT`, `SENT`, `CONFIRMED`, `RECEIVED`, or `UNLINKED`. `MESSAGE GROUP ID` records the original batch grouping. The live send queue combines unsent drafts from pending orders by normalized `SUPPLIER NUMBER`. Only an operator's **Mark sent** action records a send. Enabled reminders are due three days after the last recorded send. Receiving or unlinking clears reminders. An optional delivery confirmation is queued for manual sending. The app no longer uses a WhatsApp Log tab.
 
 ## Write safety
 
 - Validate headers before every mutation.
 - Read by immutable ID; do not persist row numbers as identity.
 - Record timestamps in ISO 8601 and display them in the operator's local timezone.
-- A retry with the same idempotency key must not duplicate an append.
+- A retry with the same idempotency key must not duplicate an append during one running API process. The current in-memory guards are not durable across restarts.
 - Google Sheets timeouts and transient throttling responses use bounded exponential-backoff retries before an operator-facing error is returned.
 - Concurrent reads for tabs in the same workbook are batched, duplicate in-flight reads are shared, and a short read-through cache is invalidated immediately after application writes.
 - Never physically delete a business row from the application.

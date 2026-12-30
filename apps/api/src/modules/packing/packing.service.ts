@@ -1,3 +1,4 @@
+import type { SkuService } from "../sku/sku.service.js";
 import {
   assignInventoryTransition,
   finishPackingRequestSchema,
@@ -12,6 +13,7 @@ import { AppError } from "../../lib/app-error.js";
 import type { InventoryRepository } from "../inventory/inventory.repository.js";
 import type { OrderService } from "../orders/order.service.js";
 import type { PackingEvent, PackingRepository } from "./packing.repository.js";
+import type { PackagingService } from "./packaging.service.js";
 
 const sequenceId = (prefix: string, year: number, ids: string[]) => {
   const pattern = new RegExp(`^${prefix}-${year}-(\\d{4,})$`);
@@ -31,6 +33,11 @@ export class PackingService {
     private readonly orders: Pick<
       OrderService,
       "list" | "recordAllocation" | "adjustAllocation" | "syncSkuPackingDetails"
+    >,
+    private readonly skus?: Pick<SkuService, "list">,
+    private readonly packaging?: Pick<
+      PackagingService,
+      "exclusive" | "prepareUsage"
     >,
   ) {}
 
@@ -56,10 +63,18 @@ export class PackingService {
   }
 
   async list() {
-    const [events, inventory] = await Promise.all([
+    const [events, inventory, skus] = await Promise.all([
       this.repository.listEvents(),
       this.inventoryRepository.list(),
+      this.skus?.list(),
     ]);
+    const models = new Map(skus?.map((sku) => [sku.sku, sku.model]));
+    const orders = events.some((event) => event.orderId)
+      ? await this.orders.list()
+      : [];
+    const customers = new Map(
+      orders.map((order) => [order.orderId, order.customerName]),
+    );
     const latest = new Map<string, PackingEvent>();
     events.forEach((event) => latest.set(event.packingId, event));
     const inventoryMap = new Map(inventory.map((item) => [item.sku, item]));
@@ -73,6 +88,8 @@ export class PackingService {
         );
       return packingSessionSchema.parse({
         ...event,
+        model: models.get(event.sku),
+        customerName: event.orderId ? customers.get(event.orderId) : undefined,
         unit: item.unit,
         quantityPerCarton: item.quantityPerCarton,
         assignedQuantity:
@@ -91,6 +108,7 @@ export class PackingService {
         .map((item) => ({
           sku: item.sku,
           itemDescription: item.itemDescription,
+          model: models.get(item.sku),
           unit: item.unit,
           unpackedQuantity: item.unpackedQuantity,
         })),
@@ -202,6 +220,15 @@ export class PackingService {
   }
 
   async finish(packingId: string, input: unknown, idempotencyKey?: string) {
+    const finish = () => this.finishOnce(packingId, input, idempotencyKey);
+    return this.packaging ? this.packaging.exclusive(finish) : finish();
+  }
+
+  private async finishOnce(
+    packingId: string,
+    input: unknown,
+    idempotencyKey?: string,
+  ) {
     if (idempotencyKey && this.completed.has(idempotencyKey))
       return this.completed.get(idempotencyKey)!;
     const request = finishPackingRequestSchema.parse(input);
@@ -231,6 +258,16 @@ export class PackingService {
         "INVENTORY_NOT_FOUND",
         `Inventory for ${started.sku} was not found`,
       );
+    if (request.packagingUsage.length && !this.packaging)
+      throw new AppError(
+        503,
+        "PACKAGING_NOT_CONFIGURED",
+        "Packaging inventory is unavailable",
+      );
+    const packagingWrites = await this.packaging?.prepareUsage(
+      request.packagingUsage,
+      packingId,
+    );
     await this.orders.syncSkuPackingDetails(started.sku);
     let movement;
     try {
@@ -328,6 +365,7 @@ export class PackingService {
           lastUpdated: new Date().toISOString(),
         },
         allocationRow,
+        packagingWrites,
       );
     } catch (error) {
       if (started.orderId && started.orderLineId && assignedQuantity > 0)

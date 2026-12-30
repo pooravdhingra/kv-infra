@@ -1,5 +1,16 @@
+import {
+  orderLabel,
+  skuItemLabel,
+  initialOrderMessage,
+} from "@kv-infra/shared";
 import { useEffect, useState } from "react";
-import type { SupplierRequest } from "@kv-infra/shared";
+import {
+  combineInitialOrderMessages,
+  followUpMessage,
+  whatsappWebDraftUrl,
+  type SupplierRequest,
+  type RecordSupplierMessage,
+} from "@kv-infra/shared";
 
 import {
   apiErrorMessage,
@@ -7,35 +18,36 @@ import {
   listSupplierRequests,
   markSupplierRequestConfirmed,
   markSupplierRequestReceived,
-  sendDueSupplierFollowUps,
-  sendSupplierFollowUp,
-  retrySupplierRequest,
+  recordSupplierMessage,
 } from "../api/client";
 
 const displayDate = (value: string | null) =>
   value ? new Date(value).toLocaleString() : "—";
 
 export const SupplierRequestsPage = () => {
-  const created = new URLSearchParams(window.location.search).get("created");
   const [requests, setRequests] = useState<SupplierRequest[]>([]);
-  const [message, setMessage] = useState(
-    created === "group"
-      ? "Approved supplier requests processed."
-      : created
-        ? "Supplier request recorded."
-        : "",
-  );
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 
   const refresh = async () => setRequests(await listSupplierRequests());
 
   useEffect(() => {
-    void refresh().catch((error) => setMessage(apiErrorMessage(error)));
+    const load = () =>
+      void refresh()
+        .catch((error) => setMessage(apiErrorMessage(error)))
+        .finally(() => setLoading(false));
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) load();
+    };
+    load();
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
   }, []);
 
   const run = async (
     key: string,
-    action: () => Promise<SupplierRequest | SupplierRequest[]>,
+    action: () => Promise<unknown>,
     success: string,
   ) => {
     setBusy(key);
@@ -53,28 +65,129 @@ export const SupplierRequestsPage = () => {
 
   const pending = requests.filter((request) => request.status !== "RECEIVED");
 
+  const drafts = new Map<string, SupplierRequest[]>();
+  for (const request of requests) {
+    if (request.status !== "DRAFT" || !request.orderPending) continue;
+    const key = request.supplierNumber;
+    const group = drafts.get(key) ?? [];
+    group.push(request);
+    drafts.set(key, group);
+  }
+  const item = (request: SupplierRequest) => ({
+    itemDescription: request.itemDescription,
+    model: request.model,
+    sku: request.sku,
+    quantity: request.shortfallQuantity,
+    unit: request.unit,
+  });
+  const queue = [
+    ...Array.from(drafts.values(), (group) => ({
+      request: group[0]!,
+      label: "Initial request",
+      lineCount: group.length,
+      orders: [
+        ...new Map(group.map((request) => [request.orderId, request])).values(),
+      ],
+      body: combineInitialOrderMessages(
+        group.map((request) => ({
+          messageBody:
+            request.model &&
+            request.messageBody ===
+              initialOrderMessage([
+                {
+                  itemDescription: request.itemDescription,
+                  quantity: request.shortfallQuantity,
+                  unit: request.unit,
+                },
+              ])
+              ? initialOrderMessage([item(request)])
+              : request.messageBody,
+          item: item(request),
+        })),
+      ),
+      input: {
+        kind: "initial",
+        expectedRequestIds: group.map((request) => request.requestId),
+      } satisfies RecordSupplierMessage,
+    })),
+    ...requests
+      .filter((request) => request.followUpDue && request.nextFollowUpAt)
+      .map((request) => ({
+        request,
+        label: "Follow-up due",
+        lineCount: 1,
+        orders: [request],
+        body: followUpMessage([item(request)]),
+        input: {
+          kind: "follow-up",
+          expectedFollowUpAt: request.nextFollowUpAt!,
+        } satisfies RecordSupplierMessage,
+      })),
+    ...requests
+      .filter((request) => request.deliveryConfirmationPending)
+      .map((request) => ({
+        request,
+        label: "Delivery confirmation",
+        lineCount: 1,
+        orders: [request],
+        body: `Hello Bhaiya, material receive ho gaya: ${skuItemLabel(request)}. Thank you.`,
+        input: { kind: "delivery" } satisfies RecordSupplierMessage,
+      })),
+  ];
+
   return (
     <section className="page-panel">
       <div className="page-title-row orders-title-row">
         <div>
           <h1>Supplier requests</h1>
         </div>
-        <button
-          className="primary-button"
-          aria-busy={busy === "due"}
-          disabled={Boolean(busy)}
-          onClick={() =>
-            void run(
-              "due",
-              sendDueSupplierFollowUps,
-              "All currently due follow-ups were processed.",
-            )
-          }
-        >
-          Send all due follow-ups
-        </button>
+        <a className="secondary-button" href="/supplier-requests/master">
+          Supplier Master
+        </a>
       </div>
       {message && <div className="notice">{message}</div>}
+      <section
+        className="supplier-queue"
+        aria-labelledby="supplier-queue-heading"
+      >
+        <h2 id="supplier-queue-heading">
+          Messages to send <span>{queue.length}</span>
+        </h2>
+        <p>
+          Send each message in WhatsApp Web, then return here to mark it sent.
+        </p>
+        {loading ? (
+          <p>Loading messages…</p>
+        ) : (
+          queue.length === 0 && (
+            <p className="supplier-queue-empty">No messages waiting.</p>
+          )
+        )}
+        <div className="supplier-draft-grid">
+          {queue.map(({ request, label, body, input, lineCount, orders }) => {
+            const key = JSON.stringify([request.requestId, input, body]);
+            return (
+              <MessageDraft
+                key={key}
+                label={label}
+                lineCount={lineCount}
+                orders={orders}
+                request={request}
+                body={body}
+                busy={Boolean(busy)}
+                onRecord={() =>
+                  void run(
+                    key,
+                    () => recordSupplierMessage(request.requestId, input),
+                    "Send recorded.",
+                  )
+                }
+              />
+            );
+          })}
+        </div>
+      </section>
+      <h2 className="supplier-register-title">Request register</h2>
       <div className="metric-grid request-metrics">
         <div className="metric-primary">
           <span>Pending</span>
@@ -90,12 +203,9 @@ export const SupplierRequestsPage = () => {
           </strong>
         </div>
         <div>
-          <span>Send failures</span>
+          <span>Unsent request lines</span>
           <strong>
-            {
-              requests.filter((request) => request.status === "SEND FAILED")
-                .length
-            }
+            {requests.filter((request) => request.status === "DRAFT").length}
           </strong>
         </div>
       </div>
@@ -117,11 +227,15 @@ export const SupplierRequestsPage = () => {
           >
             <span>
               <strong>{request.requestId}</strong>
-              <a href={`/orders/${request.orderId}`}>{request.orderId}</a>
+              <a href={`/orders/${request.orderId}`}>{orderLabel(request)}</a>
             </span>
             <span>
               <strong>{request.sku}</strong>
-              <small>{request.itemDescription}</small>
+              <small>
+                {[request.itemDescription, request.model]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
             </span>
             <span>
               <strong>{request.selectedSupplier}</strong>
@@ -140,38 +254,6 @@ export const SupplierRequestsPage = () => {
               <small>{request.followUpNumber} follow-ups sent</small>
             </span>
             <span className="request-actions">
-              {request.status === "SEND FAILED" && (
-                <button
-                  className="text-button"
-                  aria-busy={busy === `${request.requestId}-retry`}
-                  disabled={Boolean(busy)}
-                  onClick={() =>
-                    void run(
-                      `${request.requestId}-retry`,
-                      () => retrySupplierRequest(request.requestId),
-                      `${request.requestId} sent successfully.`,
-                    )
-                  }
-                >
-                  Retry send
-                </button>
-              )}
-              {request.status !== "RECEIVED" && request.autoFollowUpEnabled && (
-                <button
-                  className="text-button"
-                  aria-busy={busy === `${request.requestId}-follow-up`}
-                  disabled={Boolean(busy)}
-                  onClick={() =>
-                    void run(
-                      `${request.requestId}-follow-up`,
-                      () => sendSupplierFollowUp(request.requestId),
-                      `Follow-up sent for ${request.requestId}.`,
-                    )
-                  }
-                >
-                  Follow up
-                </button>
-              )}
               {request.status === "SENT" && (
                 <button
                   className="text-button"
@@ -204,7 +286,7 @@ export const SupplierRequestsPage = () => {
                   Received
                 </button>
               )}
-              {request.autoFollowUpEnabled && request.status !== "RECEIVED" && (
+              {request.followUpEnabled && request.status !== "RECEIVED" && (
                 <button
                   className="text-button danger-text"
                   aria-busy={busy === `${request.requestId}-stop`}
@@ -232,5 +314,81 @@ export const SupplierRequestsPage = () => {
         )}
       </div>
     </section>
+  );
+};
+
+const MessageDraft = ({
+  label,
+  lineCount,
+  orders,
+  request,
+  body,
+  busy,
+  onRecord,
+}: {
+  label: string;
+  lineCount: number;
+  orders: Pick<SupplierRequest, "orderId" | "customerName">[];
+  request: SupplierRequest;
+  body: string;
+  busy: boolean;
+  onRecord: () => void;
+}) => {
+  const [draft, setDraft] = useState(body);
+  const [opened, setOpened] = useState(false);
+  return (
+    <article className="supplier-draft-card">
+      <header>
+        <span className="supplier-draft-kind">{label}</span>
+        <h3>{request.selectedSupplier}</h3>
+        <p>
+          +{request.supplierNumber} · {lineCount}{" "}
+          {lineCount === 1 ? "item" : "items"}
+        </p>
+        <ul className="supplier-draft-orders" aria-label="Included orders">
+          {orders.map((order) => (
+            <li key={order.orderId}>
+              <a href={`/orders/${encodeURIComponent(order.orderId)}`}>
+                {orderLabel(order)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </header>
+      <label className="supplier-draft-label">
+        Message
+        <div className="supplier-draft-editor" data-replica={draft + " "}>
+          <textarea
+            rows={1}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setOpened(false);
+            }}
+          />
+        </div>
+      </label>
+      <div className="supplier-draft-actions">
+        {draft.trim() && (
+          <a
+            className="primary-button"
+            href={whatsappWebDraftUrl(request.supplierNumber, draft)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpened(true)}
+          >
+            Open in WhatsApp Web
+          </a>
+        )}
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy || !opened}
+          onClick={onRecord}
+        >
+          Mark sent
+        </button>
+      </div>
+    </article>
   );
 };

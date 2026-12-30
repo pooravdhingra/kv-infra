@@ -1,7 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { skuItemLabel, orderLabel } from "@kv-infra/shared";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   hasMissingSkuPackingDetails,
   missingSkuPackingFields,
+  packagingLabel,
+  type PackagingMaterial,
   type PackingSession,
   type Sku,
   type SkuPackingNumericField,
@@ -12,6 +15,7 @@ import {
   finishPacking,
   getSku,
   listPacking,
+  listPackaging,
   updateSku,
 } from "../api/client";
 
@@ -54,6 +58,21 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [materials, setMaterials] = useState<PackagingMaterial[]>([]);
+  const [usage, setUsage] = useState([
+    { key: 0, materialId: "", quantity: "" },
+  ]);
+  const nextUsageKey = useRef(1);
+  const [usageStatus, setUsageStatus] = useState("not-loaded");
+  const loadMaterials = () => {
+    setUsageStatus("loading");
+    void listPackaging()
+      .then((data) => {
+        setMaterials(data);
+        setUsageStatus("ready");
+      })
+      .catch(() => setUsageStatus("failed"));
+  };
 
   useEffect(() => {
     void listPacking()
@@ -126,6 +145,11 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
         defectiveQuantity,
         shortQuantity,
         leftUnpackedQuantity,
+        packagingUsage: usage.flatMap(({ materialId, quantity }) =>
+          materialId && Number(quantity) > 0
+            ? [{ materialId, quantity: Number(quantity) }]
+            : [],
+        ),
         notes,
       });
       window.location.assign("/packing");
@@ -143,6 +167,12 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
         </a>
       </div>
       <h1>Finish packing</h1>
+      <p>
+        {skuItemLabel({
+          ...session,
+          model: skuDetails?.model ?? session.model,
+        })}
+      </p>
       <div className="metric-grid">
         <div>
           <span>SKU</span>
@@ -162,7 +192,14 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
         </div>
         <div>
           <span>Linked order</span>
-          <strong>{session.orderId ?? "None"}</strong>
+          <strong>
+            {session.orderId
+              ? orderLabel({
+                  orderId: session.orderId,
+                  customerName: session.customerName,
+                })
+              : "None"}
+          </strong>
         </div>
       </div>
       <form className="sku-form workflow-form" onSubmit={submit}>
@@ -285,6 +322,120 @@ export const FinishPackingPage = ({ packingId }: { packingId: string }) => {
           <span>Quantity remaining to account for</span>
           <strong>{unaccounted}</strong>
         </div>
+        <fieldset className="packaging-card packaging-usage">
+          <legend>Packaging used (optional)</legend>
+          <p>
+            Enter pieces used by size. Leave blank to finish without deducting
+            packaging stock.
+          </p>
+          {usageStatus !== "ready" ? (
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={usageStatus === "loading"}
+              onClick={loadMaterials}
+            >
+              {usageStatus === "loading"
+                ? "Loading sizes…"
+                : usageStatus === "failed"
+                  ? "Could not load sizes · Retry"
+                  : "Record packaging usage"}
+            </button>
+          ) : materials.length ? (
+            <div className="packaging-usage-list">
+              {usage.map((entry, index) => {
+                const material = materials.find(
+                  (item) => item.id === entry.materialId,
+                );
+                const update = (change: Partial<typeof entry>) =>
+                  setUsage((rows) =>
+                    rows.map((row) =>
+                      row.key === entry.key ? { ...row, ...change } : row,
+                    ),
+                  );
+                return (
+                  <div key={entry.key} className="packaging-picker-row">
+                    <label>
+                      Packaging size {index + 1}
+                      <select
+                        value={entry.materialId}
+                        onChange={(event) =>
+                          update({
+                            materialId: event.target.value,
+                            quantity: "",
+                          })
+                        }
+                      >
+                        <option value="">Choose a size</option>
+                        {materials.map((item) => (
+                          <option
+                            key={item.id}
+                            value={item.id}
+                            disabled={usage.some(
+                              (row) =>
+                                row.key !== entry.key &&
+                                row.materialId === item.id,
+                            )}
+                          >
+                            {packagingLabel(item)} (
+                            {item.stock.toLocaleString()} pcs in stock)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Pieces used{" "}
+                      <input
+                        aria-label={`Pieces used for row ${index + 1}`}
+                        type="number"
+                        min="0"
+                        max={material?.stock}
+                        step="1"
+                        disabled={!material}
+                        placeholder="0"
+                        value={entry.quantity}
+                        onChange={(event) =>
+                          update({ quantity: event.target.value })
+                        }
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      aria-label={`Remove packaging row ${index + 1}`}
+                      onClick={() =>
+                        setUsage((rows) =>
+                          rows.filter((row) => row.key !== entry.key),
+                        )
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={
+                  usage.length >= Math.min(materials.length, 50) ||
+                  usage.some((row) => !row.materialId)
+                }
+                onClick={() => {
+                  const key = nextUsageKey.current++;
+                  setUsage((rows) => [
+                    ...rows,
+                    { key, materialId: "", quantity: "" },
+                  ]);
+                }}
+              >
+                + Add packaging item
+              </button>
+            </div>
+          ) : (
+            <p>No sizes yet. Add them in Packaging Materials.</p>
+          )}
+        </fieldset>
         <label>
           Notes
           <textarea

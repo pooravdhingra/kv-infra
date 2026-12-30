@@ -18,9 +18,9 @@ export const createPublicLinkRouter = (service: PublicLinkService) => {
       ),
     });
   });
-  router.get("/sku-form/:token", (request, response) => {
+  router.get("/sku-form/:token", async (request, response) => {
     response.json({
-      data: service.publicSkuFormStatus(String(request.params.token)),
+      data: await service.publicSkuFormStatus(String(request.params.token)),
     });
   });
   router.post("/sku-form/:token", async (request, response) => {

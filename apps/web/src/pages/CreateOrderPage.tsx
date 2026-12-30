@@ -1,3 +1,5 @@
+import { skuItemLabel } from "@kv-infra/shared";
+import { SkuModelSelect, useSkuModels } from "../components/SkuModelSelect";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   calculateCartonsFromTotalQuantity,
@@ -52,7 +54,7 @@ export const calculateDraftTotal = (
     height: 0,
   }).totalQuantity;
 
-export const skuLabel = (sku: Sku) => `${sku.sku} — ${sku.itemDescription}`;
+export const skuLabel = skuItemLabel;
 
 export const matchingSkus = (skus: Sku[], query: string) => {
   const search = query.trim().toLowerCase();
@@ -102,6 +104,8 @@ export const CreateOrderPage = ({ orderId }: { orderId?: string }) => {
   const [showNewSku, setShowNewSku] = useState(false);
   const [newSkuTargetLine, setNewSkuTargetLine] = useState(0);
   const [newSkuOem, setNewSkuOem] = useState<SkuOem>("Bajaj");
+  const [newSkuModel, setNewSkuModel] = useState("");
+  const { models, modelError } = useSkuModels(showNewSku);
   const [newSkuDescription, setNewSkuDescription] = useState("");
   const [newSkuQuantityPerCarton, setNewSkuQuantityPerCarton] = useState<
     number | ""
@@ -222,6 +226,7 @@ export const CreateOrderPage = ({ orderId }: { orderId?: string }) => {
     try {
       const created = await createSku({
         oem: newSkuOem,
+        model: newSkuModel,
         itemDescription: description,
         ...(positiveNumber(newSkuQuantityPerCarton)
           ? { quantityPerCarton: newSkuQuantityPerCarton }
@@ -246,6 +251,7 @@ export const CreateOrderPage = ({ orderId }: { orderId?: string }) => {
       );
       setShowNewSku(false);
       setNewSkuOem("Bajaj");
+      setNewSkuModel("");
       setNewSkuDescription("");
       setNewSkuQuantityPerCarton("");
     } catch (error) {
@@ -447,15 +453,23 @@ export const CreateOrderPage = ({ orderId }: { orderId?: string }) => {
                 OEM
                 <select
                   value={newSkuOem}
-                  onChange={(event) =>
-                    setNewSkuOem(event.target.value as SkuOem)
-                  }
+                  onChange={(event) => {
+                    setNewSkuOem(event.target.value as SkuOem);
+                    setNewSkuModel("");
+                  }}
                 >
                   {skuOems.map((option) => (
                     <option key={option}>{option}</option>
                   ))}
                 </select>
               </label>
+              <SkuModelSelect
+                oem={newSkuOem}
+                value={newSkuModel}
+                models={models}
+                onChange={setNewSkuModel}
+              />
+              {modelError && <p role="alert">{modelError}</p>}
               <label>
                 Item description
                 <input
@@ -490,7 +504,9 @@ export const CreateOrderPage = ({ orderId }: { orderId?: string }) => {
               type="button"
               className="secondary-button"
               aria-busy={creatingSku}
-              disabled={creatingSku || !newSkuDescription.trim()}
+              disabled={
+                creatingSku || !newSkuDescription.trim() || !newSkuModel
+              }
               onClick={() => void addNewSku()}
             >
               {creatingSku ? "Creating…" : "Create and select SKU"}
@@ -565,7 +581,11 @@ export const CreateOrderPage = ({ orderId }: { orderId?: string }) => {
                           onClick={() => selectSku(index, sku)}
                         >
                           <strong>{sku.sku}</strong>
-                          <span>{sku.itemDescription}</span>
+                          <span>
+                            {[sku.itemDescription, sku.model]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
                         </button>
                       ))}
                       {matches.length === 0 && (

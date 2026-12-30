@@ -6,6 +6,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { CreateOrderPage } from "./pages/CreateOrderPage";
 import { InventoryDetailPage } from "./pages/InventoryDetailPage";
 import { InventoryPage } from "./pages/InventoryPage";
+import { PackagingMaterialsPage } from "./pages/PackagingMaterialsPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { PackingPage } from "./pages/PackingPage";
@@ -15,8 +16,8 @@ import { ReceivingPage } from "./pages/ReceivingPage";
 import { StartPackingPage } from "./pages/StartPackingPage";
 import { FinishPackingPage } from "./pages/FinishPackingPage";
 import { SkuMasterPage } from "./pages/SkuMasterPage";
+import { SupplierMasterPage } from "./pages/SupplierMasterPage";
 import { SupplierRequestsPage } from "./pages/SupplierRequestsPage";
-import { NewSupplierRequestPage } from "./pages/NewSupplierRequestPage";
 import { GroupSupplierRequestsPage } from "./pages/GroupSupplierRequestsPage";
 import { AuthPage } from "./pages/AuthPage";
 import { getAuthSession, getHealth, logout } from "./api/client";
@@ -56,6 +57,7 @@ const Workspace = ({
     "/": <DashboardPage />,
     "/skus": <SkuMasterPage />,
     "/inventory": <InventoryPage />,
+    "/packaging-materials": <PackagingMaterialsPage />,
     "/orders": <OrdersPage />,
     "/orders/new": <CreateOrderPage />,
     "/orders/client-links": <ClientOrderLinksPage />,
@@ -64,7 +66,7 @@ const Workspace = ({
     "/packing/start": <StartPackingPage />,
     "/settings": <SettingsPage />,
     "/supplier-requests": <SupplierRequestsPage />,
-    "/supplier-requests/new": <NewSupplierRequestPage />,
+    "/supplier-requests/master": <SupplierMasterPage />,
     "/supplier-requests/group": <GroupSupplierRequestsPage />,
   };
 

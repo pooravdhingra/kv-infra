@@ -1,3 +1,4 @@
+import { skuItemLabel } from "@kv-infra/shared";
 import {
   initialOrderMessage,
   type OrderLine,
@@ -18,10 +19,9 @@ type RequestDraft = {
   supplierNumber: string;
   quantity: number;
   messageBody: string;
-  autoFollowUpEnabled: boolean;
+  followUpEnabled: boolean;
   notes: string;
   approved: boolean;
-  sent: boolean;
   error: string;
 };
 
@@ -29,6 +29,8 @@ const messageFor = (line: OrderLine, quantity: number) =>
   initialOrderMessage([
     {
       itemDescription: line.itemDescription,
+      sku: line.sku,
+      model: line.model,
       quantity,
       unit: line.unit,
     },
@@ -56,6 +58,7 @@ export const GroupSupplierRequestsPage = () => {
         setCustomerName(order.customerName);
         const lines = order.items.filter(
           (line) =>
+            line.stockStatus === "NEEDS_SUPPLIER" &&
             line.shortfallQuantity > 0 &&
             (!line.supplierRequestStatus ||
               line.supplierRequestStatus === "RECEIVED"),
@@ -70,10 +73,9 @@ export const GroupSupplierRequestsPage = () => {
             supplierNumber: suppliers[index]?.[0]?.number ?? "",
             quantity: line.shortfallQuantity,
             messageBody: messageFor(line, line.shortfallQuantity),
-            autoFollowUpEnabled: true,
+            followUpEnabled: true,
             notes: "",
             approved: false,
-            sent: false,
             error:
               suppliers[index]?.length === 0
                 ? "No supplier is configured for this SKU."
@@ -96,22 +98,20 @@ export const GroupSupplierRequestsPage = () => {
       ),
     );
 
-  const sendAll = async () => {
+  const saveDrafts = async () => {
     setSaving(true);
     setMessage("");
     try {
       await createBulkSupplierRequests({
-        requests: drafts
-          .filter((draft) => !draft.sent)
-          .map((draft) => ({
-            orderId,
-            orderLineId: draft.line.orderLineId,
-            supplierNumber: draft.supplierNumber,
-            quantity: draft.quantity,
-            messageBody: draft.messageBody,
-            autoFollowUpEnabled: draft.autoFollowUpEnabled,
-            notes: draft.notes,
-          })),
+        requests: drafts.map((draft) => ({
+          orderId,
+          orderLineId: draft.line.orderLineId,
+          supplierNumber: draft.supplierNumber,
+          quantity: draft.quantity,
+          messageBody: draft.messageBody,
+          followUpEnabled: draft.followUpEnabled,
+          notes: draft.notes,
+        })),
       });
       window.location.assign("/supplier-requests?created=group");
     } catch (error) {
@@ -123,18 +123,16 @@ export const GroupSupplierRequestsPage = () => {
     }
   };
 
-  const readyToSend =
+  const readyToSave =
     drafts.length > 0 &&
     drafts.every(
       (draft) =>
-        draft.sent ||
-        (draft.approved &&
-          draft.supplierNumber &&
-          draft.quantity > 0 &&
-          draft.quantity <= draft.line.shortfallQuantity &&
-          draft.messageBody.trim()),
-    ) &&
-    drafts.some((draft) => !draft.sent);
+        draft.approved &&
+        draft.supplierNumber &&
+        draft.quantity > 0 &&
+        draft.quantity <= draft.line.shortfallQuantity &&
+        draft.messageBody.trim(),
+    );
 
   return (
     <section className="page-panel group-request-page">
@@ -156,15 +154,15 @@ export const GroupSupplierRequestsPage = () => {
         <button
           className="primary-button"
           aria-busy={saving}
-          disabled={saving || !readyToSend}
-          onClick={() => void sendAll()}
+          disabled={saving || !readyToSave}
+          onClick={() => void saveDrafts()}
         >
-          {saving ? "Sending approved requests…" : "Send all approved"}
+          {saving ? "Saving approved drafts…" : "Save approved drafts"}
         </button>
       </div>
       <div className="notice">
-        Review every message and tick its approval box. Nothing is sent until
-        all displayed requests are approved.
+        Approve each shortfall to save its draft. The Suppliers queue combines
+        pending drafts by phone number.
       </div>
       {message && <div className="notice error-notice">{message}</div>}
       {loading ? (
@@ -173,16 +171,15 @@ export const GroupSupplierRequestsPage = () => {
         <div className="group-request-list">
           {drafts.map((draft, index) => (
             <article
-              className={`group-request-card ${draft.approved ? "is-approved" : ""} ${draft.sent ? "is-sent" : ""}`}
+              className={`group-request-card ${draft.approved ? "is-approved" : ""}`}
               key={draft.line.orderLineId}
             >
               <label className="group-approval">
                 <input
                   type="checkbox"
-                  checked={draft.approved || draft.sent}
+                  checked={draft.approved}
                   disabled={
                     saving ||
-                    draft.sent ||
                     !draft.supplierNumber ||
                     draft.suppliers.length === 0
                   }
@@ -190,12 +187,11 @@ export const GroupSupplierRequestsPage = () => {
                     updateDraft(index, { approved: event.target.checked })
                   }
                 />
-                <span>{draft.sent ? "Sent" : "Approve"}</span>
+                <span>Approve</span>
               </label>
               <div className="group-request-fields">
                 <div className="request-item-summary">
-                  <strong>{draft.line.itemDescription}</strong>
-                  <span>{draft.line.sku}</span>
+                  <strong>{skuItemLabel(draft.line)}</strong>
                   <span>
                     Shortfall: {draft.line.shortfallQuantity} {draft.line.unit}
                   </span>
@@ -205,7 +201,7 @@ export const GroupSupplierRequestsPage = () => {
                     Supplier
                     <select
                       value={draft.supplierNumber}
-                      disabled={saving || draft.sent}
+                      disabled={saving}
                       onChange={(event) =>
                         updateDraft(index, {
                           supplierNumber: event.target.value,
@@ -231,7 +227,7 @@ export const GroupSupplierRequestsPage = () => {
                       max={draft.line.shortfallQuantity}
                       step="any"
                       value={draft.quantity || ""}
-                      disabled={saving || draft.sent}
+                      disabled={saving}
                       onChange={(event) => {
                         const quantity = event.target.valueAsNumber || 0;
                         updateDraft(index, {
@@ -250,7 +246,7 @@ export const GroupSupplierRequestsPage = () => {
                     required
                     maxLength={4000}
                     value={draft.messageBody}
-                    disabled={saving || draft.sent}
+                    disabled={saving}
                     onChange={(event) =>
                       updateDraft(index, {
                         messageBody: event.target.value,
@@ -262,22 +258,22 @@ export const GroupSupplierRequestsPage = () => {
                 <label className="check-label">
                   <input
                     type="checkbox"
-                    checked={draft.autoFollowUpEnabled}
-                    disabled={saving || draft.sent}
+                    checked={draft.followUpEnabled}
+                    disabled={saving}
                     onChange={(event) =>
                       updateDraft(index, {
-                        autoFollowUpEnabled: event.target.checked,
+                        followUpEnabled: event.target.checked,
                         approved: false,
                       })
                     }
                   />
-                  Send follow-ups every three days until received
+                  Show a reminder three days after each recorded send
                 </label>
                 <label>
                   Internal notes
                   <textarea
                     value={draft.notes}
-                    disabled={saving || draft.sent}
+                    disabled={saving}
                     onChange={(event) =>
                       updateDraft(index, {
                         notes: event.target.value,

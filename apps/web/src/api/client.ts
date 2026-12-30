@@ -15,14 +15,18 @@ import {
   receiptListResponseSchema,
   receiptResponseSchema,
   skuListResponseSchema,
+  skuModelListResponseSchema,
+  skuModelResponseSchema,
+  type SkuModel,
   skuResponseSchema,
   supplierListResponseSchema,
+  supplierResponseSchema,
+  type WriteSupplier,
+  type EditSupplier,
   allocationListResponseSchema,
   allocationResponseSchema,
   supplierRequestListResponseSchema,
   supplierRequestResponseSchema,
-  whatsappQrSchema,
-  whatsappStatusSchema,
   clientOrderLinkListResponseSchema,
   clientOrderLinkResponseSchema,
   publicOrderStateSchema,
@@ -31,7 +35,6 @@ import {
   type CancelAllocationRequest,
   type BulkCreateSupplierRequests,
   type CreateAllocationRequest,
-  type CreateSupplierRequest,
   type CreateSkuRequest,
   type CreateOrderRequest,
   type CreateReceiptRequest,
@@ -44,6 +47,12 @@ import {
   type PublicOrderSubmission,
 } from "@kv-infra/shared";
 import axios, { AxiosError } from "axios";
+import { packagingMovementSchema } from "@kv-infra/shared";
+import {
+  packagingMaterialSchema,
+  type PackagingSize,
+  type PackagingAdjustment,
+} from "@kv-infra/shared";
 
 import { isAuthSessionExpired } from "../lib/auth-session";
 
@@ -52,6 +61,27 @@ export const api = axios.create({
   timeout: 60_000,
   withCredentials: true,
 });
+
+export const listPackaging = async () =>
+  packagingMaterialSchema
+    .array()
+    .parse((await api.get("/packaging")).data.data);
+export const createPackaging = async (size: PackagingSize) =>
+  packagingMaterialSchema.parse((await api.post("/packaging", size)).data.data);
+export const adjustPackaging = async (
+  id: string,
+  adjustment: PackagingAdjustment,
+) =>
+  packagingMaterialSchema.parse(
+    (await api.post(`/packaging/${encodeURIComponent(id)}/adjust`, adjustment))
+      .data.data,
+  );
+export const listPackagingHistory = async (id: string) =>
+  packagingMovementSchema
+    .array()
+    .parse(
+      (await api.get(`/packaging/${encodeURIComponent(id)}/history`)).data.data,
+    );
 
 api.interceptors.response.use(
   (response) => response,
@@ -127,6 +157,13 @@ export const listSkus = () => {
     });
   return skuListRequest;
 };
+
+export const listSkuModels = async () =>
+  skuModelListResponseSchema.parse((await api.get("/skus/models")).data).data;
+
+export const addSkuModel = async (input: SkuModel) =>
+  skuModelResponseSchema.parse((await api.post("/skus/models", input)).data)
+    .data;
 
 export const createSku = async (input: CreateSkuRequest) =>
   skuResponseSchema.parse((await api.post("/skus", input)).data).data;
@@ -324,21 +361,25 @@ export const listSuppliers = (sku: string) => {
   return request;
 };
 
+export const listSupplierMaster = async () =>
+  supplierListResponseSchema.parse((await api.get("/suppliers/master")).data)
+    .data;
+
+export const addSupplier = async (input: WriteSupplier) =>
+  supplierResponseSchema.parse(
+    (await api.post("/suppliers/master", input)).data,
+  ).data;
+
+export const editSupplier = async (input: EditSupplier) =>
+  supplierResponseSchema.parse((await api.put("/suppliers/master", input)).data)
+    .data;
+
 export const listAllSuppliers = async () =>
   supplierListResponseSchema.parse((await api.get("/suppliers")).data).data;
 
 export const listSupplierRequests = async (pending = false) =>
   supplierRequestListResponseSchema.parse(
     (await api.get(`/supplier-requests${pending ? "/pending" : ""}`)).data,
-  ).data;
-
-export const createSupplierRequest = async (input: CreateSupplierRequest) =>
-  supplierRequestResponseSchema.parse(
-    (
-      await api.post("/supplier-requests", input, {
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-      })
-    ).data,
   ).data;
 
 export const createBulkSupplierRequests = async (
@@ -348,7 +389,6 @@ export const createBulkSupplierRequests = async (
     (
       await api.post("/supplier-requests/bulk", input, {
         headers: { "Idempotency-Key": crypto.randomUUID() },
-        timeout: 0,
       })
     ).data,
   ).data;
@@ -376,29 +416,15 @@ export const markSupplierRequestReceived = (requestId: string, notes = "") =>
 export const disableSupplierFollowUps = (requestId: string, notes = "") =>
   updateSupplierRequest(requestId, "disable-followups", notes);
 
-export const sendSupplierFollowUp = (requestId: string) =>
-  updateSupplierRequest(requestId, "send-followup");
-
-export const retrySupplierRequest = (requestId: string) =>
-  updateSupplierRequest(requestId, "retry");
-
-export const sendDueSupplierFollowUps = async () =>
-  supplierRequestListResponseSchema.parse(
-    (await api.post("/supplier-requests/send-due-followups")).data,
-  ).data;
-
-export const getWhatsAppStatus = async () =>
-  whatsappStatusSchema.parse((await api.get("/whatsapp/status")).data).data;
-
-export const connectWhatsApp = async () =>
-  whatsappStatusSchema.parse((await api.post("/whatsapp/connect")).data).data;
-
-export const disconnectWhatsApp = async () =>
-  whatsappStatusSchema.parse((await api.post("/whatsapp/disconnect")).data)
-    .data;
-
-export const getWhatsAppQr = async () =>
-  whatsappQrSchema.parse((await api.get("/whatsapp/qr")).data).data.qr;
+export const recordSupplierMessage = async (
+  requestId: string,
+  input: import("@kv-infra/shared").RecordSupplierMessage,
+) => {
+  await api.post(
+    `/supplier-requests/${encodeURIComponent(requestId)}/record-message`,
+    input,
+  );
+};
 
 const recentReceiptRequests = new Map<
   number,

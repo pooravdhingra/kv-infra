@@ -18,6 +18,10 @@ import { createInventoryRouter } from "./modules/inventory/inventory.routes.js";
 import { GoogleSheetsInventoryRepository } from "./modules/inventory/inventory.repository.js";
 import { InventoryService } from "./modules/inventory/inventory.service.js";
 import { createPackingRouter } from "./modules/packing/packing.routes.js";
+import {
+  PackagingService,
+  createPackagingRouter,
+} from "./modules/packing/packaging.service.js";
 import { GoogleSheetsPackingRepository } from "./modules/packing/packing.repository.js";
 import { PackingService } from "./modules/packing/packing.service.js";
 import { createReceivingRouter } from "./modules/receiving/receiving.routes.js";
@@ -38,10 +42,6 @@ import { AllocationService } from "./modules/allocations/allocation.service.js";
 import { createSupplierRequestRouter } from "./modules/supplier-requests/supplier-request.routes.js";
 import { GoogleSheetsSupplierRequestRepository } from "./modules/supplier-requests/supplier-request.repository.js";
 import { SupplierRequestService } from "./modules/supplier-requests/supplier-request.service.js";
-import { BaileysWhatsAppAdapter } from "./modules/whatsapp/whatsapp.adapter.js";
-import { createWhatsAppRouter } from "./modules/whatsapp/whatsapp.routes.js";
-import { GoogleSheetsWhatsAppLogRepository } from "./modules/whatsapp/whatsapp.repository.js";
-import { WhatsAppService } from "./modules/whatsapp/whatsapp.service.js";
 import { createDashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 import { DashboardService } from "./modules/dashboard/dashboard.service.js";
 import {
@@ -92,7 +92,10 @@ export const createApp = () => {
     sheets,
   );
   const inventoryRepository = new GoogleSheetsInventoryRepository(sheets);
-  const inventoryService = new InventoryService(inventoryRepository);
+  const inventoryService = new InventoryService(
+    inventoryRepository,
+    skuService,
+  );
   const allocationRepository = new GoogleSheetsAllocationRepository(sheets);
   const orderService = new OrderService(
     new GoogleSheetsOrderRepository(sheets),
@@ -101,19 +104,17 @@ export const createApp = () => {
     allocationRepository,
     inventoryRepository,
   );
+  const packagingService = new PackagingService(sheets);
   const packingService = new PackingService(
     new GoogleSheetsPackingRepository(sheets),
     inventoryRepository,
     orderService,
+    skuService,
+    packagingService,
   );
   const supplierService = new SupplierService(
     new GoogleSheetsSupplierRepository(sheets),
-  );
-  const whatsappLogRepository = new GoogleSheetsWhatsAppLogRepository(sheets);
-  const whatsappAdapter = new BaileysWhatsAppAdapter();
-  const whatsappService = new WhatsAppService(
-    whatsappAdapter,
-    whatsappLogRepository,
+    skuService,
   );
   const supplierRequestRepository = new GoogleSheetsSupplierRequestRepository(
     sheets,
@@ -122,14 +123,13 @@ export const createApp = () => {
     supplierRequestRepository,
     orderService,
     supplierService,
-    whatsappService,
-    whatsappLogRepository,
   );
   const receivingService = new ReceivingService(
     new GoogleSheetsReceivingRepository(sheets),
     inventoryRepository,
     orderService,
     supplierRequestService,
+    skuService,
   );
   const allocationService = new AllocationService(
     allocationRepository,
@@ -162,6 +162,7 @@ export const createApp = () => {
     createGoogleRouter(oauth, sheets, async () => {
       await Promise.all([
         skuRepository.listSkus(),
+        skuService.listModels(),
         clientOrderLinkRepository.list(),
         orderService.list(),
       ]);
@@ -184,28 +185,12 @@ export const createApp = () => {
   );
   app.use(`${API_PREFIX}/receiving`, createReceivingRouter(receivingService));
   app.use(`${API_PREFIX}/packing`, createPackingRouter(packingService));
+  app.use(`${API_PREFIX}/packaging`, createPackagingRouter(packagingService));
   app.use(`${API_PREFIX}/suppliers`, createSupplierRouter(supplierService));
   app.use(
     `${API_PREFIX}/supplier-requests`,
     createSupplierRequestRouter(supplierRequestService),
   );
-  app.use(`${API_PREFIX}/whatsapp`, createWhatsAppRouter(whatsappService));
-
-  if (env.NODE_ENV !== "test" && env.AUTO_FOLLOWUPS_ENABLED) {
-    if (whatsappAdapter.hasSavedSession())
-      void whatsappService.connect().catch(() => {});
-    const initialCheck = setTimeout(
-      () => void supplierRequestService.sendDueFollowUps().catch(() => {}),
-      30_000,
-    );
-    initialCheck.unref();
-    const timer = setInterval(
-      () => void supplierRequestService.sendDueFollowUps().catch(() => {}),
-      env.FOLLOW_UP_POLL_MINUTES * 60_000,
-    );
-    timer.unref();
-  }
-
   app.use(API_PREFIX, (_request, response) => {
     const body: ApiError = {
       error: { code: "NOT_FOUND", message: "Route not found" },

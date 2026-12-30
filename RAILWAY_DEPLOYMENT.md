@@ -1,6 +1,8 @@
 # Railway deployment
 
-This deployment runs the React application, Express API, WhatsApp connection, and follow-up scheduler in one Railway service. Google Sheets remain the business datastore. A single Railway volume preserves only the encrypted Google OAuth token and Baileys linked-device credentials.
+This runbook matches the `0.11.0` single-container Express + Vite build. Use `RAILWAY_STAGING.md` for the isolated pre-production environment and `HELP.md` for operator behavior after deployment.
+
+This deployment runs the React application, Express API in one Railway service. Google Sheets remain the business datastore. A single Railway volume preserves only the encrypted Google OAuth token.
 
 ## 1. Before opening Railway
 
@@ -60,8 +62,8 @@ Railway terminates HTTPS automatically. A business-owned custom domain can repla
    /data
    ```
 
-4. Keep one service replica. Never connect this volume or the same Baileys authentication state to a second running service.
-5. After the first successful WhatsApp and Google connections, enable a daily or weekly volume backup from the volume's **Backups** tab.
+4. Keep one service replica. Never connect this volume to a second running service.
+5. After the first successful Google connection, enable a daily or weekly volume backup from the volume's **Backups** tab.
 
 Only files under `/data` survive redeployments. The container and application source are rebuilt from GitHub on every deployment.
 
@@ -94,19 +96,15 @@ RECEIVING_LOG_SHEET_NAME=RECEIVING LOG
 QA_LOG_SHEET_NAME=QA LOG
 ORDER_ALLOCATIONS_SHEET_NAME=ORDER ALLOCATIONS
 SUPPLIER_REQUESTS_SHEET_NAME=SUPPLIER REQUESTS
-WHATSAPP_LOG_SHEET_NAME=WHATSAPP LOG
-CLIENT_ORDER_LINKS_SHEET_NAME=CLIENT ORDER LINKS
+undefinedCLIENT_ORDER_LINKS_SHEET_NAME=CLIENT ORDER LINKS
 GOOGLE_SHEETS_TIMEOUT_MS=10000
 GOOGLE_SHEETS_RETRY_ATTEMPTS=4
 GOOGLE_SHEETS_RETRY_BASE_DELAY_MS=500
 GOOGLE_SHEETS_READ_CACHE_MS=15000
 
-BAILEYS_AUTH_DIR=/data/baileys-auth
-WHATSAPP_DEFAULT_COUNTRY_CODE=91
+undefinedWHATSAPP_DEFAULT_COUNTRY_CODE=91
 OPERATOR_TIME_ZONE=Asia/Kolkata
-AUTO_FOLLOWUPS_ENABLED=true
-FOLLOW_UP_POLL_MINUTES=60
-
+undefinedundefined
 SESSION_SECRET=REPLACE_WITH_FIRST_64_CHARACTER_HEX_VALUE
 TOKEN_ENCRYPTION_KEY=REPLACE_WITH_SECOND_64_CHARACTER_HEX_VALUE
 PUBLIC_SKU_FORM_TOKEN=REPLACE_WITH_THIRD_64_CHARACTER_HEX_VALUE
@@ -140,11 +138,7 @@ The scheme, hostname, path, capitalization, and trailing slash must match `GOOGL
 2. Open **Connections**.
 3. Select **Connect Google**, authorize the business Google account, and return to the hosted application.
 4. Select **Test Sheets connection** and confirm both spreadsheet names and required tabs.
-5. Stop the local development app before linking the production WhatsApp device.
-6. Select **Connect WhatsApp** and scan the QR under **WhatsApp → Linked devices → Link a device**.
-7. Confirm the top bar shows both Sheets and WhatsApp as connected.
-
-Do not upload the local `.baileys-auth` directory to Railway. A fresh hosted pairing avoids sharing one Signal session between two machines. The production QR creates its credentials under `/data/baileys-auth`.
+5. Confirm the top bar shows Sheets as connected.
 
 ## 8. Enable safe Git deployments
 
@@ -163,9 +157,9 @@ The normal release flow is:
 feature branch → PR to staging → test staging → PR staging to master → Railway deploys production
 ```
 
-Do not deploy feature branches directly to production. Production variables, Sheets IDs, volume, Google token, Baileys session, and public-link secrets must never be copied from staging during promotion.
+Do not deploy feature branches directly to production. Production variables, Sheets IDs, volume, Google token, and public-link secrets must never be copied from staging during promotion.
 
-The attached volume means a deployment may have a short interruption while Railway moves the volume from the old container to the new one. This also prevents two deployments from using the same Baileys session concurrently.
+The attached volume means a deployment may have a short interruption while Railway moves the volume from the old container to the new one.
 
 ## 9. Production smoke test
 
@@ -176,8 +170,8 @@ After the deployment reports healthy:
 3. Sign out and confirm business pages are inaccessible.
 4. Sign back in and confirm the dashboard, SKU, inventory, orders, receiving, and packing pages load.
 5. Test Sheets from Connections.
-6. Send one WhatsApp message to a controlled test number and verify its `WHATSAPP LOG` row.
-7. Restart the Railway service once, then confirm Google remains connected and WhatsApp reconnects from the saved volume.
+6. Send one WhatsApp message to a controlled test number and record it in the app, and verify its `SUPPLIER REQUESTS` row.
+7. Restart the Railway service once, then confirm Google remains connected.
 
 ## 10. Operations and recovery
 
@@ -186,5 +180,4 @@ After the deployment reports healthy:
 - Keep the service in the Singapore region and at one replica.
 - A code rollback restores the previous image but does not roll back the volume.
 - If the Google token cannot be decrypted, restore the original `TOKEN_ENCRYPTION_KEY` or disconnect and authorize Google again.
-- If the Baileys session is logged out, reconnect from Connections and scan a new QR. Do not delete or replace the volume for an ordinary WhatsApp re-pair.
 - If the domain changes, update `APP_BASE_URL`, `FRONTEND_URL`, `GOOGLE_REDIRECT_URI`, and Google Cloud's authorized redirect URI as one change.

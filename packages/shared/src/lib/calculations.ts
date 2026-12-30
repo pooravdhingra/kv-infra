@@ -92,8 +92,6 @@ export const calculateStockCheck = (input: {
 export const orderActions = [
   "RESERVE_STOCK",
   "START_PACKING",
-  "REQUEST_SUPPLIER",
-  "MARK_RECEIVED",
   "RECEIVE_MATERIAL",
   "NO_ACTION",
 ] as const;
@@ -105,41 +103,33 @@ export const getSuggestedAction = (input: {
   reservedQuantity: number;
   availableQuantity: number;
   unpackedQuantity: number;
-  supplierRequestStatus: "SENT" | "CONFIRMED" | "RECEIVED" | null;
+  inPackingQuantity?: number;
 }) => {
   const remainingQuantity = round(
     Math.max(input.requiredQuantity - input.reservedQuantity, 0),
   );
-  let suggestedAction: OrderAction;
-  if (remainingQuantity === 0) suggestedAction = "NO_ACTION";
-  else if (input.availableQuantity >= remainingQuantity)
-    suggestedAction = "RESERVE_STOCK";
-  else if (
-    input.supplierRequestStatus &&
-    input.supplierRequestStatus !== "RECEIVED"
-  )
-    suggestedAction = "MARK_RECEIVED";
-  else if (
-    (input.supplierRequestStatus === "RECEIVED" &&
-      input.unpackedQuantity > 0) ||
-    input.availableQuantity + input.unpackedQuantity >= remainingQuantity
-  )
-    suggestedAction = "START_PACKING";
-  else suggestedAction = "REQUEST_SUPPLIER";
-
-  const alternatives: OrderAction[] = [];
+  const actions: OrderAction[] = [];
   if (remainingQuantity > 0) {
-    alternatives.push("RECEIVE_MATERIAL");
-    if (input.availableQuantity > 0) alternatives.push("RESERVE_STOCK");
-    if (input.unpackedQuantity > 0) alternatives.push("START_PACKING");
-    if (!input.supplierRequestStatus) alternatives.push("REQUEST_SUPPLIER");
+    if (
+      round(
+        input.availableQuantity +
+          input.unpackedQuantity +
+          (input.inPackingQuantity ?? 0),
+      ) < remainingQuantity
+    )
+      actions.push("RECEIVE_MATERIAL");
+    if (
+      input.availableQuantity < remainingQuantity &&
+      input.unpackedQuantity > 0
+    )
+      actions.push("START_PACKING");
+    if (input.availableQuantity > 0) actions.push("RESERVE_STOCK");
   }
+  const [suggestedAction = "NO_ACTION", ...alternatives] = actions;
   return {
     remainingQuantity,
     suggestedAction,
-    alternativeActions: [...new Set(alternatives)].filter(
-      (action) => action !== suggestedAction,
-    ),
+    alternativeActions: alternatives,
   };
 };
 

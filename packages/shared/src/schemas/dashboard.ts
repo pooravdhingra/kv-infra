@@ -43,7 +43,7 @@ export const dashboardSchema = z.object({
     activePackingSessions: z.number().int().nonnegative(),
     unpackedSkus: z.number().int().nonnegative(),
     dueFollowUps: z.number().int().nonnegative(),
-    sendFailures: z.number().int().nonnegative(),
+    unsentRequests: z.number().int().nonnegative(),
   }),
   actions: z.array(dashboardActionSchema),
   orders: z.array(dashboardOrderSchema),

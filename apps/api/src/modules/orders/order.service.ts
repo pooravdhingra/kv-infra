@@ -107,6 +107,7 @@ const stockLine = (
     OrderLine,
     | "availableQuantity"
     | "unpackedQuantity"
+    | "inPackingQuantity"
     | "assignedQuantity"
     | "remainingQuantity"
     | "shortfallQuantity"
@@ -118,13 +119,14 @@ const stockLine = (
 ): OrderLine => {
   const availableQuantity = inventory?.availableQuantity ?? 0;
   const unpackedQuantity = inventory?.unpackedQuantity ?? 0;
+  const inPackingQuantity = inventory?.inPackingQuantity ?? 0;
   const assignedQuantity = inventory?.totalAssigned ?? 0;
   const actions = getSuggestedAction({
     requiredQuantity: base.totalQuantity,
     reservedQuantity: base.reservedQuantity,
     availableQuantity,
     unpackedQuantity,
-    supplierRequestStatus: base.supplierRequestStatus,
+    inPackingQuantity,
   });
   const stockPosition =
     actions.remainingQuantity === 0
@@ -135,13 +137,14 @@ const stockLine = (
       : calculateStockCheck({
           requiredQuantity: actions.remainingQuantity,
           availableQuantity,
-          unpackedQuantity,
+          unpackedQuantity: unpackedQuantity + inPackingQuantity,
         });
   return {
     ...base,
     availableQuantity,
     unpackedQuantity,
     assignedQuantity,
+    inPackingQuantity,
     ...stockPosition,
     ...actions,
   };
@@ -153,7 +156,7 @@ export class OrderService {
 
   constructor(
     private readonly repository: OrderRepository,
-    private readonly skuRepository: SkuRepository,
+    private readonly skuRepository: Pick<SkuRepository, "listSkus">,
     private readonly inventoryService: Pick<InventoryService, "list">,
     private readonly allocationRepository?: Pick<
       AllocationRepository,
@@ -269,6 +272,7 @@ export class OrderService {
           orderLineId: `${orderId}-L${String(index + 1).padStart(3, "0")}`,
           sku: sku.sku,
           itemDescription: sku.itemDescription,
+          model: sku.model,
           quantityPerCarton: sku.quantityPerCarton,
           unit: sku.unit,
           cartons,
@@ -462,6 +466,7 @@ export class OrderService {
           orderLineId: existing?.orderLineId ?? nextLineId(),
           sku: sku.sku,
           itemDescription: sku.itemDescription,
+          model: sku.model,
           quantityPerCarton: sku.quantityPerCarton,
           unit: sku.unit,
           cartons,
@@ -712,7 +717,7 @@ export class OrderService {
   async setSupplierRequestStatus(
     orderId: string,
     orderLineId: string,
-    supplierRequestStatus: "SENT" | "CONFIRMED" | "RECEIVED",
+    supplierRequestStatus: "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED",
   ) {
     const located = await this.locateLine(orderId, orderLineId);
     await this.repository.updateLineState(
@@ -854,6 +859,7 @@ export class OrderService {
           orderLineId,
           sku,
           itemDescription: text(row[1]),
+          model: inventory.get(sku)?.model,
           quantityPerCarton,
           unit: text(row[3]) as Sku["unit"],
           cartons,
@@ -866,9 +872,11 @@ export class OrderService {
             reservedByLine?.get(allocationKey(orderId, orderLineId)) ??
             numeric(row[17], "RESERVED QTY"),
           supplierRequestStatus: (
-            ["SENT", "CONFIRMED", "RECEIVED"] as const
-          ).includes(text(row[19]) as "SENT" | "CONFIRMED" | "RECEIVED")
-            ? (text(row[19]) as "SENT" | "CONFIRMED" | "RECEIVED")
+            ["DRAFT", "SENT", "CONFIRMED", "RECEIVED"] as const
+          ).includes(
+            text(row[19]) as "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED",
+          )
+            ? (text(row[19]) as "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED")
             : null,
         },
         inventory.get(sku),

@@ -12,14 +12,6 @@ export const createSupplierRequestRouter = (
   router.get("/pending", async (_request, response) => {
     response.json({ data: await service.pending() });
   });
-  router.post("/", async (request, response) => {
-    response.status(201).json({
-      data: await service.create(
-        request.body,
-        request.header("Idempotency-Key") || undefined,
-      ),
-    });
-  });
   router.post("/bulk", async (request, response) => {
     response.status(201).json({
       data: await service.createBulk(
@@ -27,9 +19,6 @@ export const createSupplierRequestRouter = (
         request.header("Idempotency-Key") || undefined,
       ),
     });
-  });
-  router.post("/send-due-followups", async (_request, response) => {
-    response.json({ data: await service.sendDueFollowUps() });
   });
   router.post("/:requestId/mark-confirmed", async (request, response) => {
     response.json({
@@ -55,15 +44,9 @@ export const createSupplierRequestRouter = (
       ),
     });
   });
-  router.post("/:requestId/send-followup", async (request, response) => {
-    response.json({
-      data: await service.sendFollowUp(String(request.params.requestId)),
-    });
-  });
-  router.post("/:requestId/retry", async (request, response) => {
-    response.json({
-      data: await service.retryInitial(String(request.params.requestId)),
-    });
+  router.post("/:requestId/record-message", async (request, response) => {
+    await service.recordMessage(String(request.params.requestId), request.body);
+    response.status(204).end();
   });
   return router;
 };

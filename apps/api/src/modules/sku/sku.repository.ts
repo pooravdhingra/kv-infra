@@ -2,6 +2,9 @@ import {
   INVENTORY_HEADERS,
   LEGACY_PACKING_MASTER_HEADERS,
   PACKING_MASTER_HEADERS,
+  MODEL_MASTER_HEADERS,
+  skuModelSchema,
+  type SkuModel,
   skuSchema,
   type Sku,
   type SkuOem,
@@ -16,9 +19,11 @@ export type InventoryRecord = {
   sku: string;
 };
 
-export type SkuRecord = Sku & { rowNumber: number; oem?: SkuOem };
+export type SkuRecord = Sku & { rowNumber: number };
 
 export interface SkuRepository {
+  listModels(): Promise<SkuModel[]>;
+  appendModel(model: SkuModel): Promise<void>;
   listSkus(): Promise<SkuRecord[]>;
   listInventory(): Promise<InventoryRecord[]>;
   appendSku(sku: Sku, oem: SkuOem): Promise<void>;
@@ -65,7 +70,56 @@ export const inferSkuOem = (rawSku: string): SkuOem => {
 };
 
 export class GoogleSheetsSkuRepository implements SkuRepository {
+  private modelSheetSetup: Promise<void> | undefined;
+
   constructor(private readonly sheets: GoogleSheetsClient) {}
+
+  private async prepareModelSheet() {
+    const id = requiredSpreadsheetId();
+    const name = env.MODEL_MASTER_SHEET_NAME;
+    if (
+      !(await this.sheets.listSheets(id)).some((sheet) => sheet.title === name)
+    )
+      await this.sheets.createOrderTab(id, name);
+    const rows = await this.sheets.readRows(id, name);
+    if (!rows.length)
+      await this.sheets.updateRange(
+        id,
+        `'${name.replaceAll("'", "''")}'!A1`,
+        [[...MODEL_MASTER_HEADERS]],
+        "RAW",
+      );
+  }
+
+  async listModels() {
+    this.modelSheetSetup ??= this.prepareModelSheet().finally(() => {
+      this.modelSheetSetup = undefined;
+    });
+    await this.modelSheetSetup;
+    const name = env.MODEL_MASTER_SHEET_NAME;
+    const rows = await this.sheets.readRows(requiredSpreadsheetId(), name);
+    this.assertHeaders(rows[0] ?? [], MODEL_MASTER_HEADERS, name);
+    return rows.slice(1).flatMap((row, index) => {
+      if (!row.some((cell) => String(cell ?? "").trim())) return [];
+      const parsed = skuModelSchema.safeParse({ oem: row[0], model: row[1] });
+      if (!parsed.success)
+        throw new AppError(
+          409,
+          "INVALID_SHEET_DATA",
+          `Invalid model on ${name} row ${index + 2}`,
+        );
+      return [parsed.data];
+    });
+  }
+
+  async appendModel({ oem, model }: SkuModel) {
+    await this.sheets.appendRow(
+      requiredSpreadsheetId(),
+      env.MODEL_MASTER_SHEET_NAME,
+      [oem, model],
+      "RAW",
+    );
+  }
 
   async listSkus(): Promise<SkuRecord[]> {
     let rows = await this.sheets.readRows(
@@ -94,6 +148,21 @@ export class GoogleSheetsSkuRepository implements SkuRepository {
           : [...row, inferSkuOem(String(row[0] ?? ""))],
       );
     }
+    if (
+      (rows[0] ?? []).length === 9 &&
+      PACKING_MASTER_HEADERS.slice(0, 9).every(
+        (header, index) => header === rows[0]?.[index],
+      )
+    ) {
+      const escaped = env.PACKING_MASTER_SHEET_NAME.replaceAll("'", "''");
+      await this.sheets.updateRange(
+        requiredSpreadsheetId(),
+        `'${escaped}'!J1`,
+        [["MODEL"]],
+        "RAW",
+      );
+      rows = [[...rows[0]!, "MODEL"], ...rows.slice(1)];
+    }
     this.assertHeaders(
       rows[0] ?? [],
       PACKING_MASTER_HEADERS,
@@ -105,6 +174,7 @@ export class GoogleSheetsSkuRepository implements SkuRepository {
       const parsed = skuSchema.safeParse({
         rowNumber,
         sku: String(row[0]).trim().toUpperCase(),
+        model: String(row[9] ?? "").trim() || undefined,
         itemDescription: String(row[1] ?? "").trim(),
         quantityPerCarton: numberCell(row[2], "QUANTITY/CTN", rowNumber),
         unit: String(row[3] ?? "") as Sku["unit"],
@@ -169,7 +239,9 @@ export class GoogleSheetsSkuRepository implements SkuRepository {
         sku.breadth,
         sku.height,
         oem,
+        sku.model ?? "",
       ],
+      "RAW",
     );
   }
 
@@ -214,7 +286,9 @@ export class GoogleSheetsSkuRepository implements SkuRepository {
         sku.breadth,
         sku.height,
         oem ?? inferSkuOem(sku.sku),
+        sku.model ?? "",
       ],
+      "RAW",
     );
   }
 
@@ -233,7 +307,7 @@ export class GoogleSheetsSkuRepository implements SkuRepository {
   ) {
     const archivedSku = `DELETED-${sku.sku}`;
     const archivedDescription = `[DELETED] ${sku.itemDescription}`;
-    const packingRange = `'${env.PACKING_MASTER_SHEET_NAME.replaceAll("'", "''")}'!A${skuRowNumber}:I${skuRowNumber}`;
+    const packingRange = `'${env.PACKING_MASTER_SHEET_NAME.replaceAll("'", "''")}'!A${skuRowNumber}:J${skuRowNumber}`;
     const updates: Array<{ range: string; values: unknown[][] }> = [
       {
         range: packingRange,
@@ -248,6 +322,7 @@ export class GoogleSheetsSkuRepository implements SkuRepository {
             sku.breadth,
             sku.height,
             oem ?? inferSkuOem(sku.sku),
+            sku.model ?? "",
           ],
         ],
       },
@@ -260,7 +335,11 @@ export class GoogleSheetsSkuRepository implements SkuRepository {
       });
     }
 
-    await this.sheets.batchUpdateRanges(requiredSpreadsheetId(), updates);
+    await this.sheets.batchUpdateRanges(
+      requiredSpreadsheetId(),
+      updates,
+      "RAW",
+    );
   }
 
   private assertHeaders(

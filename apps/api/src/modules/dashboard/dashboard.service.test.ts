@@ -75,8 +75,9 @@ describe("DashboardService", () => {
             records: [
               {
                 requestId: "REQ-2026-0001",
-                status: "SEND FAILED",
-                autoFollowUpEnabled: true,
+                status: "DRAFT",
+                orderId: "ORD-2026-0002",
+                followUpEnabled: true,
                 nextFollowUpAt: "2020-01-01T00:00:00.000Z",
               },
             ],
@@ -98,6 +99,17 @@ describe("DashboardService", () => {
       },
       {
         list: async () => [
+          {
+            sku: "KV-T000001",
+            itemDescription: "Flange small",
+            model: "Apache",
+            quantityPerCarton: 100,
+            unit: "pcs",
+            weightPerCarton: 1,
+            length: 1,
+            breadth: 1,
+            height: 1,
+          },
           {
             sku: "KV-X000001",
             itemDescription: "New unfinished item",
@@ -121,8 +133,12 @@ describe("DashboardService", () => {
       activePackingSessions: 1,
       unpackedSkus: 1,
       dueFollowUps: 1,
-      sendFailures: 1,
+      unsentRequests: 1,
     });
+    expect(
+      dashboard.actions.find((action) => action.id === "finish-PACK-2026-0002")
+        ?.title,
+    ).toBe("Finish packing KV-T000001 · Flange small · Apache");
     expect(dashboard.actions.slice(0, 3).map((action) => action.id)).toEqual([
       "send-failures",
       "due-followups",

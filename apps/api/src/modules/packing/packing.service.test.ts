@@ -101,6 +101,7 @@ const linkedOrder: Order = {
       height: 0,
       availableQuantity: 10,
       unpackedQuantity: 100,
+      inPackingQuantity: 0,
       assignedQuantity: 0,
       reservedQuantity: 0,
       remainingQuantity: 40,

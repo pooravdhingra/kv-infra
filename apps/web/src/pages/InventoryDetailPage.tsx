@@ -87,7 +87,9 @@ export const InventoryDetailPage = ({ sku }: { sku: string }) => {
       </a>
       <div className="page-title-row detail-title">
         <div>
-          <h1>{item.itemDescription}</h1>
+          <h1>
+            {[item.itemDescription, item.model].filter(Boolean).join(" · ")}
+          </h1>
         </div>
         <span>
           {item.quantityPerCarton > 0

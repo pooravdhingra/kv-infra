@@ -1,3 +1,4 @@
+import type { SkuService } from "../sku/sku.service.js";
 import {
   createReceiptRequestSchema,
   receiptSchema,
@@ -34,34 +35,52 @@ export class ReceivingService {
       SupplierRequestService,
       "markReceivedForLine"
     >,
+    private readonly skus?: Pick<SkuService, "list">,
   ) {}
 
   async openOrderOptions(rawSku: string) {
     const sku = rawSku.trim().toUpperCase();
-    return (await this.orders.list()).flatMap((order) =>
-      order.items.flatMap((line) =>
-        line.sku === sku && line.remainingQuantity > 0
-          ? [
-              {
-                orderId: order.orderId,
-                orderLineId: line.orderLineId,
-                customerName: order.customerName,
-                requiredQuantity: line.totalQuantity,
-                reservedQuantity: line.reservedQuantity,
-                remainingQuantity: line.remainingQuantity,
-                line,
-              },
-            ]
-          : [],
-      ),
-    );
+    return (await this.orders.list())
+      .filter((order) => order.status === "PENDING")
+      .flatMap((order) =>
+        order.items.flatMap((line) =>
+          line.sku === sku && line.remainingQuantity > 0
+            ? [
+                {
+                  orderId: order.orderId,
+                  orderLineId: line.orderLineId,
+                  customerName: order.customerName,
+                  requiredQuantity: line.totalQuantity,
+                  reservedQuantity: line.reservedQuantity,
+                  remainingQuantity: line.remainingQuantity,
+                  line,
+                },
+              ]
+            : [],
+        ),
+      );
   }
 
   async recent(limit = 20) {
     const snapshot = await this.repository.snapshot();
-    return snapshot.receipts
+    const rows = snapshot.receipts
       .slice(-Math.max(1, Math.min(limit, 100)))
       .reverse();
+    const [skus, orders] = await Promise.all([
+      rows.length ? this.skus?.list() : [],
+      rows.some((receipt) => receipt.orderId) ? this.orders.list() : [],
+    ]);
+    const models = new Map(skus?.map((sku) => [sku.sku, sku.model]));
+    const customers = new Map(
+      orders.map((order) => [order.orderId, order.customerName]),
+    );
+    return rows.map((receipt) => ({
+      ...receipt,
+      model: models.get(receipt.sku),
+      customerName: receipt.orderId
+        ? customers.get(receipt.orderId)
+        : undefined,
+    }));
   }
 
   async create(input: unknown, idempotencyKey?: string) {
@@ -79,12 +98,16 @@ export class ReceivingService {
         `Inventory for ${request.sku} was not found`,
       );
 
+    let linkedOrder:
+      | Awaited<ReturnType<ReceivingService["openOrderOptions"]>>[number]
+      | undefined;
     if (request.orderId && request.orderLineId) {
       const option = (await this.openOrderOptions(request.sku)).find(
         (item) =>
           item.orderId === request.orderId &&
           item.orderLineId === request.orderLineId,
       );
+      linkedOrder = option;
       if (!option)
         throw new AppError(
           409,
@@ -103,6 +126,11 @@ export class ReceivingService {
       date: request.date,
       sku: current.sku,
       itemDescription: current.itemDescription,
+      model:
+        linkedOrder?.line.model ??
+        (await this.skus?.list())?.find((sku) => sku.sku === current.sku)
+          ?.model,
+      customerName: linkedOrder?.customerName,
       quantityReceived: request.quantityReceived,
       unit: current.unit,
       supplier: request.supplier,
@@ -143,13 +171,17 @@ export class ReceivingService {
         lastUpdated: timestamp,
       },
     );
+    const closeRequest =
+      request.markSupplierRequestReceived &&
+      linkedOrder?.line.supplierRequestStatus != null &&
+      linkedOrder.line.supplierRequestStatus !== "RECEIVED";
     if (request.orderId && request.orderLineId) {
       await this.orders.markLineReceived(
         request.orderId,
         request.orderLineId,
-        request.markSupplierRequestReceived,
+        closeRequest,
       );
-      if (request.markSupplierRequestReceived)
+      if (closeRequest)
         await this.supplierRequests?.markReceivedForLine(
           request.orderId,
           request.orderLineId,
