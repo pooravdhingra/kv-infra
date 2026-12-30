@@ -573,20 +573,31 @@ export const ReceivingPage = () => {
             role="table"
             aria-label="Recently received materials"
           >
-            <div className="receipt-row receipt-head" role="row">
-              <span>Receipt</span>
-              <span>Date</span>
-              <span>SKU / item</span>
-              <span>Quantity</span>
-              <span>Supplier</span>
-              <span>Location</span>
-              <span>Order</span>
+            <div
+              className="receipt-row receipt-head mobile-record-head"
+              role="row"
+            >
+              <span role="columnheader">Receipt</span>
+              <span role="columnheader">Date</span>
+              <span role="columnheader">SKU / item</span>
+              <span role="columnheader">Quantity</span>
+              <span role="columnheader">Supplier</span>
+              <span role="columnheader">Location</span>
+              <span role="columnheader">Order</span>
             </div>
             {recent.map((receipt) => (
-              <div className="receipt-row" role="row" key={receipt.receiptId}>
-                <strong>{receipt.receiptId}</strong>
-                <span>{receipt.date}</span>
-                <span>
+              <div
+                className="receipt-row mobile-record"
+                role="row"
+                key={receipt.receiptId}
+              >
+                <strong role="cell" data-field="Receipt" data-wide="true">
+                  {receipt.receiptId}
+                </strong>
+                <span role="cell" data-field="Date">
+                  {receipt.date}
+                </span>
+                <span role="cell" data-field="SKU / item" data-wide="true">
                   <strong>{receipt.sku}</strong>
                   <small>
                     {[receipt.itemDescription, receipt.model]
@@ -594,12 +605,16 @@ export const ReceivingPage = () => {
                       .join(" · ")}
                   </small>
                 </span>
-                <span>
+                <span role="cell" data-field="Quantity">
                   {receipt.quantityReceived} {receipt.unit}
                 </span>
-                <span>{receipt.supplier}</span>
-                <span>{receipt.warehouseLocation || "—"}</span>
-                <span>
+                <span role="cell" data-field="Supplier">
+                  {receipt.supplier}
+                </span>
+                <span role="cell" data-field="Location">
+                  {receipt.warehouseLocation || "—"}
+                </span>
+                <span role="cell" data-field="Order" data-wide="true">
                   {receipt.orderId
                     ? orderLabel({
                         orderId: receipt.orderId,
