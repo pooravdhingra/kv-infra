@@ -210,26 +210,29 @@ export const SupplierRequestsPage = () => {
         </div>
       </div>
       <div className="data-table" role="table" aria-label="Supplier requests">
-        <div className="supplier-request-row supplier-request-head" role="row">
-          <span>Request / order</span>
-          <span>SKU / item</span>
-          <span>Supplier</span>
-          <span>Pending qty</span>
-          <span>Status</span>
-          <span>Next follow-up</span>
-          <span>Actions</span>
+        <div
+          className="supplier-request-row supplier-request-head mobile-record-head"
+          role="row"
+        >
+          <span role="columnheader">Request / order</span>
+          <span role="columnheader">SKU / item</span>
+          <span role="columnheader">Supplier</span>
+          <span role="columnheader">Pending qty</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader">Next follow-up</span>
+          <span role="columnheader">Actions</span>
         </div>
         {requests.map((request) => (
           <div
-            className="supplier-request-row"
+            className="supplier-request-row mobile-record"
             role="row"
             key={request.requestId}
           >
-            <span>
+            <span role="cell" data-field="Request / order" data-wide="true">
               <strong>{request.requestId}</strong>
               <a href={`/orders/${request.orderId}`}>{orderLabel(request)}</a>
             </span>
-            <span>
+            <span role="cell" data-field="SKU / item" data-wide="true">
               <strong>{request.sku}</strong>
               <small>
                 {[request.itemDescription, request.model]
@@ -237,23 +240,30 @@ export const SupplierRequestsPage = () => {
                   .join(" · ")}
               </small>
             </span>
-            <span>
+            <span role="cell" data-field="Supplier">
               <strong>{request.selectedSupplier}</strong>
               <small>Priority {request.supplierPriority}</small>
             </span>
-            <span>
+            <span role="cell" data-field="Pending qty">
               {request.shortfallQuantity} {request.unit}
             </span>
             <span
+              role="cell"
+              data-field="Status"
               className={`request-status ${request.status.toLowerCase().replace(" ", "-")}`}
             >
               {request.status}
             </span>
-            <span>
+            <span role="cell" data-field="Next follow-up">
               {displayDate(request.nextFollowUpAt)}
               <small>{request.followUpNumber} follow-ups sent</small>
             </span>
-            <span className="request-actions">
+            <span
+              role="cell"
+              data-field="Actions"
+              data-wide="true"
+              className="request-actions"
+            >
               {request.status === "SENT" && (
                 <button
                   className="text-button"
